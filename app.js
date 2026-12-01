@@ -483,10 +483,10 @@
   }
 
   /* ---------- flechas ---------- */
-  for (const c of CATS) {
-    const et = el('span','etiqueta',`top:${c.ly}px`); et.textContent = c.label; $('#flechas').appendChild(et);
-    for (const [lado, x, y, paso] of [['izq',22,c.iy,-1], ['der',292,c.dy,1]]) {
-      const b = el('button','flecha ' + lado,`left:${x}px;top:${y}px`); b.type = 'button';
+  for (const [fila, c] of CATS.entries()) {
+    const et = el('span','etiqueta',`--fila:${fila}`); et.textContent = c.label; $('#flechas').appendChild(et);
+    for (const [lado, x, paso] of [['izq',22,-1], ['der',292,1]]) {
+      const b = el('button','flecha ' + lado,`left:${x}px;--fila:${fila}`); b.type = 'button';
       b.setAttribute('aria-label', `${paso < 0 ? 'Anterior' : 'Siguiente'} ${c.label}`);
       b.innerHTML = `<span class="mitad a"></span><span class="mitad b"></span><img class="punta" src="${F}volver.svg" alt="">`;
       b.addEventListener('click', () => cambiar(c, paso)); $('#flechas').appendChild(b);
@@ -520,11 +520,29 @@
   $('#cerrar-ayuda').addEventListener('click', () => { $('#ayuda').hidden = true; });
   $('#guardar').addEventListener('click', () => guardar().catch(() => alert('No pude guardar la imagen. Probá con una captura de pantalla.')));
 
+  // El juego mide 390 de ancho. En el celular ocupa todo el ancho y se acomoda al alto que quede libre;
+  // en la compu se ve como un teléfono de 390 x 844 en el medio.
   function ajustar() {
-    const margen = window.innerWidth >= 600 ? 32 : 0;
-    const zona = $('#marco');   // ya descuenta la isla y la barra de inicio del celular
-    const e = Math.min((zona.clientWidth - margen) / 390, (zona.clientHeight - margen) / 844);
-    $('#lienzo').style.transform = `translate(-50%,-50%) scale(${e})`;
+    const zona = $('#marco'), lienzo = $('#lienzo');   // la zona ya descuenta la isla y la barra de inicio
+    const w = zona.clientWidth, h = zona.clientHeight;
+    let e, alto;
+    if (w < 600) {
+      e = w / 390; alto = h / e;
+      if (alto < 640) { alto = 640; e = h / 640; }
+      alto = Math.min(alto, 920);
+    } else { alto = 844; e = Math.min((w - 32) / 390, (h - 32) / 844); }
+    const corto = alto < 760, figura = Math.min(480, alto - 296);
+    lienzo.style.height = alto + 'px';
+    lienzo.classList.toggle('corto', corto);
+    const poner = (nombre, valor) => lienzo.style.setProperty(nombre, valor);
+    poner('--figura', figura + 'px');
+    poner('--paso', figura / 4 + 'px');
+    poner('--flecha', Math.min(1, figura / 400));
+    poner('--contenido', Math.min(1, alto / 844));
+    poner('--figura-final', Math.min(405, alto - (corto ? 384 : 414)) + 'px');
+    lienzo.style.transform = `translate(-50%,-50%) scale(${e})`;
   }
-  window.addEventListener('resize', ajustar); ajustar(); mostrar('portada');
+  window.addEventListener('resize', ajustar);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', ajustar);
+  ajustar(); mostrar('portada');
 })();

@@ -9,6 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dawning+of+a+New+Day&family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..600,0..100,0..1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lourdes">
+<meta name="theme-color" content="#f7f4ea">
+<link rel="apple-touch-icon" href="img/icono.png">
+<link rel="manifest" href="manifest.json">
 </head>
 <body>
 <div id="fondo" aria-hidden="true"></div>
@@ -17,20 +23,24 @@
 
   <section class="pantalla activa" id="portada">
     <div id="lunares" aria-hidden="true"></div>
+    <div class="contenido">
     <div class="parche p1"></div><div class="parche p2"></div>
     <h1 class="logo">Lourdes</h1>
     <p class="subtitulo">De fiesta en fiesta</p>
     <button class="cinta grande" id="ir-intro" style="--cinta:url(img/figma/cinta_portada.png)">Ayudala a decidir<br>qué outfit ponerse</button>
-    <p class="jugar-pista">▶ Tocá para jugar</p>
+    <p class="jugar-pista">▶&#xFE0E; Tocá para jugar</p>
+    </div>
   </section>
 
   <section class="pantalla" id="intro">
+    <div class="contenido">
     <h2 class="ella">Ella es <b>Lourdes</b></h2>
     <img class="sombra" src="img/figma/sombra.svg" alt="">
     <div class="sentada"><img src="img/figma/sentada.png" alt="Lourdes sentada en un banquito"></div>
     <p class="bajada">Seguí a Lourdes de fiesta en fiesta.<br>¿Me ayudás a elegir<br>qué se pone en cada una?</p>
     <p class="pista-intro">Son 3 pasos, y al final<br>su look recibe un puntaje.</p>
     <button class="boton-jugar" id="jugar" type="button">Jugar</button>
+    </div>
   </section>
 
   <section class="pantalla" id="calendario">

@@ -1,0 +1,10 @@
+{
+  "name": "Lourdes — De fiesta en fiesta",
+  "short_name": "Lourdes",
+  "display": "standalone",
+  "orientation": "portrait",
+  "start_url": "./",
+  "background_color": "#f7f4ea",
+  "theme_color": "#f7f4ea",
+  "icons": [{ "src": "img/icono.png", "sizes": "360x360", "type": "image/png" }]
+}

@@ -195,3 +195,33 @@ button:focus-visible{outline:3px solid #385999;outline-offset:2px;border-radius:
 .acciones .boton-mi-ropa{position:static;transform:none;padding:0 18px}
 .acciones .boton-mi-ropa[hidden]{display:none}
 .acciones .boton-mi-ropa:disabled{opacity:.6}
+
+/* ---------- pantalla completa: se acomoda al alto de cada teléfono ---------- */
+.contenido{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(var(--contenido,1));transform-origin:top center}
+.escena{height:100%}
+
+/* paso 1 */
+#entradas{height:auto;bottom:90px}
+.entrada{min-height:0}
+.entrada img{position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;height:calc(100% - 10px);max-height:112px}
+
+/* paso 2 */
+#flechas{transform:none}
+.etiqueta{top:calc(170px + var(--fila) * var(--paso,120px))}
+.flecha{top:calc(170px + var(--fila) * var(--paso,120px) + 28px);transform:scale(var(--flecha,1));transform-origin:top left}
+.flecha.der{transform-origin:top right}
+.flecha:active{transform:scale(calc(var(--flecha,1) * .93))}
+#vestidor .figura{top:170px;left:50%;transform:translateX(-50%);height:var(--figura,480px);width:calc(var(--figura,480px) * 2 / 3)}
+.acciones{top:auto;bottom:88px}
+.aviso{top:auto;bottom:134px}
+
+/* paso 3 */
+#final .figura.grande{left:50%;transform:translateX(-50%);height:var(--figura-final,405px);width:calc(var(--figura-final,405px) * 2 / 3)}
+.puntaje{top:auto;bottom:134px}
+.boton-guardar{top:auto;bottom:86px}
+.corto #final .consigna{display:none}
+.corto #final .figura.grande{top:138px}
+
+.barra button.seguir{display:flex;flex-direction:row;align-items:center;justify-content:center;line-height:1}
+.mi-ropa .hoja{max-height:100%;overflow-y:auto}
+.ayuda .tarjeta{max-height:100%;overflow-y:auto}
