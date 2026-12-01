@@ -1,116 +1,197 @@
-:root{
-  --crema:#F6F0E4; --mostaza:#DFAE26; --ladrillo:#B9382B; --oliva:#5F6D3C;
-  --naranja:#D46424; --azul:#67858E; --tinta:#2B2118;
-  --sombra:3px 3px 0 var(--tinta);
-  --serif:'Fraunces',Georgia,serif; --mano:'Dawning of a New Day','Brush Script MT',cursive;
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--crema);color:var(--tinta);font-family:var(--serif)}
-body{overflow-x:hidden}
-#app{min-height:100%;position:relative}
-button{font:inherit;color:inherit;cursor:pointer}
-.hand{font-family:var(--mano);font-size:1.7rem;line-height:1.1;margin:0;color:var(--ladrillo)}
-.hand.small{font-size:1.25rem}
-.hand.big{font-size:1.9rem;color:var(--tinta)}
-.hand.acc{color:var(--ladrillo)}
-.kicker{font-family:var(--mano);font-size:1.4rem;color:var(--ladrillo);margin:0}
-.kicker.big{font-size:2.2rem}
-.title{font-family:var(--serif);font-weight:600;font-size:clamp(2rem,7vw,2.8rem);line-height:1.05;margin:.2rem 0 .4rem;text-align:center}
-.title.small{font-size:clamp(1.7rem,6vw,2.2rem)}
+/* Medidas tomadas del Figma "Final - prototipo": lienzo de 390 x 844 */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#f7f4ea;color:#000;
+  font-family:'Fraunces',Georgia,serif;font-variation-settings:"SOFT" 0,"WONK" 1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #385999;outline-offset:2px;border-radius:8px}
 
-/* pantallas */
-.screen{display:none;min-height:100vh;min-height:100dvh}
-.screen.active{display:block}
+#fondo{position:fixed;inset:-20px;background:center/cover no-repeat;filter:blur(14px) brightness(.85);display:none}
+/* el juego se acomoda dentro de la zona libre del celular: no queda debajo de la isla ni de la barra de inicio */
+:root{--arriba:env(safe-area-inset-top,0px);--abajo:env(safe-area-inset-bottom,0px)}
+#marco{position:fixed;top:var(--arriba);bottom:var(--abajo);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px)}
+#lienzo{position:absolute;left:50%;top:50%;width:390px;height:844px;overflow:hidden;transform-origin:center;background:#f7f4ea}
+@media (min-width:600px){ #lienzo{box-shadow:0 8px 40px rgba(0,0,0,.18);border-radius:18px} }
 
-/* botones */
-.btn{color:var(--tinta);border:2.5px solid var(--tinta);background:var(--crema);border-radius:999px;padding:.7rem 1.4rem;font-weight:600;font-size:1.05rem;box-shadow:var(--sombra);transition:transform .08s,box-shadow .08s}
-.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--tinta)}
-.btn.primary{background:var(--ladrillo);color:var(--crema);font-size:1.2rem;padding:.85rem 2.2rem}
-.btn.ok{background:var(--oliva);color:var(--crema)}
-.btn.icon{width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:14px}
-.btn.small{font-size:.95rem;padding:.55rem 1rem}
-.btn.ghost{background:transparent;box-shadow:none;color:var(--crema)}
-.result-inner .btn.ghost{border-color:var(--crema)}
+.pantalla{position:absolute;inset:0;display:none}
+.pantalla.activa{display:block}
+.pantalla img{user-select:none;-webkit-user-drag:none}
+
+/* cintas (botones) */
+.cinta{position:absolute;left:50%;transform:translateX(-50%);width:269px;height:64px;
+  font-size:24px;line-height:1.1;text-align:center;white-space:nowrap;background:var(--cinta) center/100% auto no-repeat}
+.cinta:active{transform:translateX(-50%) scale(.96)}
+.cinta.abajo{top:728px}
+.cinta.grande{top:650px;width:340px;height:90px;font-size:21px;background-size:100% 340px}
+.cinta.guardar{top:656px;font-size:21px}
 
 /* portada */
-#intro{position:relative;overflow:hidden;text-align:center}
-.intro-inner{display:flex;flex-direction:column;align-items:center;padding:3.2rem 1.4rem 8.5rem;position:relative;z-index:2}
-.sun{width:min(78vw,340px);aspect-ratio:1;border-radius:50%;background:var(--mostaza);border:2.5px solid var(--tinta);margin:1rem 0 -.5rem;position:relative}
-.sun .figure{left:50%;bottom:-3%;height:112%}
-.floor{position:absolute;left:0;right:0;bottom:0;height:150px;background:var(--oliva);z-index:1}
-#btn-start{position:absolute;bottom:-5.2rem;z-index:3}
-.intro-inner{padding-bottom:7.5rem}
-#btn-start{position:relative;bottom:auto;margin-top:2.2rem}
-.intro-inner #btn-start{margin-top:3.2rem}
+#portada{background:#e0dac4}
+#lunares img{position:absolute;width:190.463px;height:217.818px}
+.parche{position:absolute;background:#e0dac4}
+.parche.p1{left:46px;top:237px;width:299px;height:68px}
+.parche.p2{left:53px;top:271px;width:289px;height:104px}
+.logo{position:absolute;left:0;right:0;top:273px;height:42px;text-align:center;font-weight:600;font-size:93.7px;line-height:14.64px}
+.subtitulo{position:absolute;left:0;right:0;top:326px;text-align:center;color:#444;
+  font-family:'Dawning of a New Day',cursive;font-size:35px;line-height:41px}
 
-/* barra */
-.bar{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;background:var(--mostaza);border-bottom:2.5px solid var(--tinta);position:sticky;top:0;z-index:5}
-.bar-title{flex:1;display:flex;flex-direction:column;align-items:flex-start;line-height:1}
-.bar-title h2{margin:0;font-size:1.5rem;font-weight:600}
+/* presentación */
+.ella{position:absolute;left:0;right:0;top:81px;text-align:center;font-weight:300;font-size:24px;line-height:24px}
+.ella b{display:block;font-weight:600}
+.sombra{position:absolute;left:90px;top:477px;width:197px;height:82px}
+.sentada{position:absolute;left:78px;top:111px;width:236px;height:446px;overflow:hidden}
+.sentada img{position:absolute;width:560.48%;height:197.3%;left:-460.58%;top:-7.47%;max-width:none}
+.bajada{position:absolute;left:20px;width:350px;top:588px;text-align:center;font-weight:300;font-size:20px;line-height:28px}
 
-/* layout del juego */
-.layout{display:flex;flex-direction:column}
-.scene-col{padding:.8rem .8rem 0}
-.closet-col{padding:.6rem .8rem 1.5rem}
+/* calendario */
+.titulo-cal{position:absolute;left:0;right:0;top:83px;text-align:center;font-weight:400;font-size:40px;line-height:53px}
 
-/* escena */
-.scene{position:relative;aspect-ratio:4/5;max-height:58vh;margin:0 auto;border:2.5px solid var(--tinta);border-radius:18px;overflow:hidden;background:var(--azul);box-shadow:var(--sombra)}
-.scene .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.figure{position:absolute;left:50%;bottom:2%;height:94%;aspect-ratio:2/3;transform:translateX(-50%);pointer-events:none}
-.figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
-.bgpick{position:absolute;left:8px;bottom:8px;display:flex;gap:6px;padding:6px;background:rgba(246,240,228,.92);border:2px solid var(--tinta);border-radius:12px}
-.bgpick button{width:40px;height:40px;padding:0;border:2px solid var(--tinta);border-radius:8px;overflow:hidden;background:var(--crema)}
-.bgpick button img{width:100%;height:100%;object-fit:cover;display:block}
-.bgpick button.on{outline:3px solid var(--ladrillo);outline-offset:1px}
+/* vestidor y final */
+.escena{position:absolute;left:-402px;top:0;width:1194px;height:844px;object-fit:cover;filter:blur(6px)}
+.volver{position:absolute;left:18px;top:23px;width:44px;height:44px;z-index:3;display:grid;place-items:center}
+.nombre-fiesta{position:absolute;left:0;right:0;top:62px;text-align:center;font-family:'Dawning of a New Day',cursive;
+  font-weight:400;font-size:40px;letter-spacing:-.8px;line-height:60px}
+.consigna{position:absolute;left:20px;right:20px;top:142px;text-align:center;color:#222;font-size:20px;line-height:28px;
+  text-shadow:0 0 6px #f7f4ea,0 0 12px #f7f4ea,0 0 18px #f7f4ea}
+.consigna b{font-weight:600}
+.figura{position:absolute;left:35px;top:228px;width:320px;height:480px;pointer-events:none}
+.figura.grande{left:25px;top:180px;width:340px;height:510px}
+.figura canvas{position:absolute;inset:0;width:100%;height:100%}
+.etiqueta{position:absolute;left:22px;font-family:'Dawning of a New Day',cursive;font-size:20px;line-height:28px;
+  text-shadow:0 0 6px #f7f4ea,0 0 10px #f7f4ea}
+.flecha{position:absolute;width:77px;height:64px}
+.flecha:active{transform:scale(.93)}
+.flecha .mitad{position:absolute;top:0;width:40px;height:64px;background:url(img/figma/flecha.png) center/cover no-repeat}
+.flecha .mitad.a{left:0}
+.flecha .mitad.b{left:37px;transform:scaleX(-1)}
+.flecha .punta{position:absolute;left:28px;top:21px;width:23px;height:22px}
+.flecha.der .punta{transform:scaleX(-1)}
+.aviso{position:absolute;left:40px;right:40px;top:690px;text-align:center;font-size:15px;line-height:19px;padding:6px 10px;
+  background:#f7f4ea;border:1px solid #444;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4}
+.aviso.visible{opacity:1}
 
-/* herramientas */
-.toolbar{display:flex;align-items:center;gap:.7rem;margin:.9rem 0 .3rem}
-.slots{display:flex;gap:.5rem;flex:1;overflow-x:auto;padding:4px}
-.slot{position:relative;flex:0 0 auto;width:52px;height:52px;border:2.5px dashed var(--azul);border-radius:12px;background:var(--crema);display:grid;place-items:center;font-size:.7rem;color:var(--azul);overflow:hidden}
-.slot.full{border-style:solid;border-color:var(--tinta)}
-.slot .thumb{position:absolute;inset:0}
-.slot .x{position:absolute;right:-1px;top:-1px;width:19px;height:19px;border-radius:0 9px 0 9px;background:var(--ladrillo);color:var(--crema);border:2px solid var(--tinta);font-size:11px;line-height:1;padding:0;display:grid;place-items:center;z-index:2}
+/* usar mi ropa */
+.boton-mi-ropa{position:absolute;left:50%;transform:translateX(-50%);top:798px;height:36px;padding:0 22px;
+  font-size:17px;white-space:nowrap;background:#f7f4ea;border:1px solid #444;border-radius:20px}
+.mi-ropa{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;background:rgba(0,0,0,.4)}
+.mi-ropa[hidden]{display:none}
+.mi-ropa .hoja{position:relative;width:100%;padding:24px 22px 28px;text-align:center;background:#f7f4ea;border-radius:24px 24px 0 0}
+.mi-ropa h3{font-family:'Dawning of a New Day',cursive;font-weight:400;font-size:34px;line-height:44px}
+.mi-ropa p{margin-top:8px;font-size:16px;line-height:22px}
+.mi-ropa p.chico{font-size:13px;line-height:18px;color:#444}
+.mi-ropa .cerrar{position:absolute;right:12px;top:10px;width:36px;height:36px;font-size:28px}
+.mi-ropa .huecos{display:flex;justify-content:center;gap:12px;margin:16px 0 8px}
+.mi-ropa .hueco{display:grid;place-items:center;width:104px;height:128px;font-size:34px;cursor:pointer;
+  border:1px dashed #444;border-radius:14px;background:#fff center/contain no-repeat}
+.mi-ropa .hueco.con-foto{border-style:solid;font-size:0}
+.mi-ropa .hueco input{position:absolute;width:1px;height:1px;opacity:0}
+.mi-ropa .hueco:focus-within{outline:3px solid #385999;outline-offset:2px}
+.mi-ropa .quitar{display:block;margin:2px auto 0;font-size:13px;text-decoration:underline;visibility:hidden}
+.mi-ropa .con-foto + .quitar{visibility:visible}
+.mi-ropa .vestir{margin-top:14px;padding:12px 30px;font-size:20px;background:#fff;border:1px solid #000;border-radius:30px}
+.mi-ropa .vestir:disabled{opacity:.4;cursor:default}
+.mi-ropa.esperando .huecos,.mi-ropa.esperando .quitar{pointer-events:none;opacity:.5}
+.mi-ropa.esperando .vestir{animation:latido 1s ease-in-out infinite alternate}
+@keyframes latido{to{opacity:.8}}
 
-/* pestañas */
-.tabs{display:flex;gap:.5rem;overflow-x:auto;padding:6px 4px 10px}
-.tab{flex:0 0 auto;border:2.5px solid var(--tinta);background:var(--crema);border-radius:999px;padding:.5rem 1.1rem;font-weight:600;box-shadow:var(--sombra)}
-.tab.on{background:var(--ladrillo);color:var(--crema)}
+/* ---------- juego: pasos y barra de abajo ---------- */
+.pasos{position:absolute;left:16px;right:16px;top:12px;z-index:3;display:flex;justify-content:space-between;list-style:none;
+  padding:7px 12px;background:#f7f4ea;border:1px solid #444;border-radius:28px}
+.pasos[hidden],.barra[hidden]{display:none}
+.pasos li{display:flex;align-items:center;gap:6px;font-size:14px;color:#6b675c}
+.pasos b{display:grid;place-items:center;width:24px;height:24px;font-size:13px;border:1px solid currentColor;border-radius:50%}
+.pasos li.actual{color:#000;font-weight:600}
+.pasos li.actual b{background:#000;border-color:#000;color:#f7f4ea}
+.pasos li.hecho{color:#2f6b57}
+.barra{position:absolute;left:0;right:0;bottom:0;height:78px;z-index:3;display:grid;grid-template-columns:86px 86px 1fr;gap:6px;
+  align-items:center;padding:8px 14px 12px;background:#f7f4ea;border-top:1px solid #444}
+.barra button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.barra svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.barra button.seguir{justify-self:end;display:block;min-width:150px;height:50px;padding:0 22px;font-size:20px;white-space:nowrap;
+  background:#000;color:#f7f4ea;border-radius:28px}
+.barra button:active{transform:scale(.95)}
+.jugar-pista{position:absolute;left:0;right:0;top:756px;text-align:center;font-size:17px;color:#333}
+.pista-intro{position:absolute;left:20px;right:20px;top:692px;text-align:center;font-size:15px;line-height:21px;color:#555}
 
-/* grilla de prendas */
-.grid{display:flex;gap:.7rem;overflow-x:auto;padding:6px 4px 14px;scroll-snap-type:x proximity}
-.item{flex:0 0 auto;width:92px;display:flex;flex-direction:column;gap:5px;align-items:center;background:none;border:none;padding:0;scroll-snap-align:start}
-.item .box{width:92px;height:92px;position:relative;border:2.5px solid var(--tinta);border-radius:14px;background:var(--crema);overflow:hidden;box-shadow:var(--sombra)}
-.item.on .box{background:#fbe9b6;outline:3px solid var(--ladrillo);outline-offset:1px}
-.item .nm{font-size:.82rem;font-weight:600}
-.thumb{position:absolute;inset:0;overflow:hidden}
-.thumb img{position:absolute;max-width:none;height:auto;user-select:none;-webkit-user-drag:none}
-.tip{margin-top:.2rem;font-size:1.25rem;text-align:center}
+/* paso 1 */
+.titulo-cal{top:70px}
+.subtitulo-cal{position:absolute;left:0;right:0;top:126px;text-align:center;font-size:16px;color:#555}
+#entradas{position:absolute;left:12px;right:12px;top:166px;height:582px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr);gap:4px 10px}
+.entrada{position:relative;display:grid;place-items:center;transition:transform .12s}
+.entrada img{width:100%;height:112px;object-fit:fill;filter:drop-shadow(0 3px 4px rgba(0,0,0,.18))}
+.entrada span{position:absolute;left:14px;right:14px;text-align:center;font-family:'Dawning of a New Day',cursive;font-size:25px;line-height:27px;font-weight:700}
+.entrada.barras span{right:44px;left:8px;font-size:22px}
+.entrada:nth-child(odd){transform:rotate(-2deg)}
+.entrada:nth-child(even){transform:rotate(2deg)}
+.entrada:hover,.entrada:focus-visible{transform:scale(1.04)}
+.entrada:active{transform:scale(.97)}
 
-/* resultado */
-#result{background:var(--oliva)}
-.result-inner{display:flex;flex-direction:column;align-items:center;padding:1.6rem 1rem 2rem;color:var(--crema)}
-.result-inner .title,.result-inner .hand{color:var(--crema)}
-.result-scene{width:min(92vw,460px);max-height:none;margin:1rem auto}
-.result-actions{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin-top:.6rem}
+/* paso 2 */
+.fiesta .nombre-fiesta{top:62px}
+#vestidor .consigna{top:120px;font-size:18px;line-height:24px}
+#vestidor .figura{top:172px}
+#flechas{transform:translateY(-56px)}
+.boton-mi-ropa{top:702px}
+.aviso{top:660px}
 
-/* modal */
-.modal{position:fixed;inset:0;background:rgba(43,33,24,.55);display:grid;place-items:center;z-index:20;padding:1rem}
-.modal[hidden]{display:none}
-.postal{background:var(--mostaza);border:2.5px solid var(--tinta);border-radius:18px;padding:1.4rem 1.4rem 1.6rem;max-width:420px;width:100%;box-shadow:6px 6px 0 var(--tinta);transform:rotate(-1.2deg);text-align:left}
-.postal .title{text-align:left}
-.steps{list-style:none;padding:0;margin:1rem 0 1.3rem;display:flex;flex-direction:column;gap:.6rem;font-size:1.05rem}
-.steps b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--tinta);background:var(--crema);margin-right:.6rem}
-.postal .btn{display:block;margin:0 auto}
+/* paso 3 */
+#final .consigna{top:120px}
+.figura.grande{left:55px;top:150px;width:280px;height:420px}
+.puntaje{position:absolute;left:16px;right:16px;top:574px;display:flex;align-items:center;gap:12px;padding:10px 12px;
+  background:#f7f4ea;border:1px solid #444;border-radius:18px}
+.puntaje .nota{display:flex;flex-direction:column;align-items:center;min-width:92px}
+.puntaje strong{font-size:48px;line-height:50px;font-weight:600}
+.puntaje small{font-size:13px;color:#555}
+.puntaje .detalle{flex:1}
+.puntaje .frase{font-size:17px;line-height:21px;font-weight:600}
+.puntaje .estrellas{font-size:18px;line-height:22px;color:#c98a14;letter-spacing:2px}
+.puntaje .estrellas span{color:#cfc9b8}
+.puntaje .muestras{display:flex;align-items:center;gap:4px;margin-top:3px}
+.puntaje em{width:64px;font-style:normal;font-size:12px;color:#555}
+.puntaje i{width:17px;height:17px;border:1px solid rgba(0,0,0,.35);border-radius:50%}
+.boton-guardar{position:absolute;left:50%;transform:translateX(-50%);top:712px;height:40px;padding:0 24px;font-size:17px;white-space:nowrap;
+  background:#f7f4ea;border:1px solid #444;border-radius:22px}
 
-/* escritorio: placard a la izquierda, escena a la derecha */
-@media (min-width:900px){
-  .layout{flex-direction:row-reverse;gap:2rem;padding:1.4rem 2rem;max-width:1200px;margin:0 auto;align-items:flex-start}
-  .scene-col{flex:0 0 min(460px,42vw);padding:0}
-  .scene{max-height:none}
-  .closet-col{flex:1;padding:0}
-  .grid{flex-wrap:wrap;overflow:visible;padding:6px 4px 14px}
-  .item{width:112px}
-  .item .box{width:112px;height:112px}
-  .bar{padding:.9rem 2rem}
-  .tab{font-size:1.05rem}
-}
+/* ---------- lectura: la entrada como cartel y texto sobre fondo claro ---------- */
+.ticket-cabeza{position:absolute;left:50%;transform:translateX(-50%);top:62px;width:210px;height:72px;display:grid;place-items:center}
+.ticket-cabeza img{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.ticket-cabeza h2{position:relative;padding:0 16px;text-align:center;white-space:nowrap;font-family:'Dawning of a New Day',cursive;
+  font-size:27px;line-height:34px;font-weight:700;-webkit-text-stroke:.35px currentColor}
+.ticket-cabeza.barras h2{margin-right:38px;font-size:23px;padding:0 4px}
+.fiesta .consigna,#vestidor .consigna,#final .consigna{left:50%;right:auto;transform:translateX(-50%);top:140px;white-space:nowrap;
+  padding:3px 14px;font-size:15px;line-height:21px;color:#111;background:#f7f4ea;border-radius:16px;text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+#vestidor .figura{top:174px}
+.figura.grande{top:168px;left:60px;width:270px;height:405px}
+.etiqueta{left:20px;padding:0 9px;font-size:19px;font-weight:700;line-height:24px;margin-top:2px;color:#111;
+  background:#f7f4ea;border-radius:12px;text-shadow:none;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.entrada span{-webkit-text-stroke:.35px currentColor}
+.subtitulo,.jugar-pista,.pista-intro,.subtitulo-cal{color:#222}
+.pasos li{color:#444}
+.pasos li.hecho{color:#1f4f3e}
+.puntaje small,.puntaje em,.mi-ropa p.chico{color:#333}
+
+/* cómo jugar */
+.boton-ayuda{position:absolute;right:16px;top:78px;z-index:3;width:40px;height:40px;font-size:22px;font-weight:600;
+  background:#f7f4ea;border:1px solid #222;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ayuda{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.55)}
+.ayuda[hidden]{display:none}
+.ayuda .tarjeta{width:100%;padding:22px 22px 24px;text-align:center;background:#f7f4ea;border-radius:24px}
+.ayuda h3{font-size:30px;font-weight:600;line-height:38px}
+.ayuda ol{list-style:none;counter-reset:paso;margin:14px 0 18px;text-align:left}
+.ayuda li{counter-increment:paso;position:relative;padding:0 0 0 46px;margin-top:14px;font-size:15px;line-height:21px;color:#222}
+.ayuda li::before{content:counter(paso);position:absolute;left:0;top:2px;display:grid;place-items:center;width:32px;height:32px;
+  font-weight:600;background:#000;color:#f7f4ea;border-radius:50%}
+.ayuda li b{display:block;font-size:17px;color:#000}
+.ayuda button{height:48px;padding:0 34px;font-size:19px;background:#000;color:#f7f4ea;border-radius:26px}
+
+.mi-ropa .mi-pasos{margin:10px 6px 0;padding-left:20px;text-align:left;font-size:14px;line-height:19px}
+.mi-ropa .huecos{margin-top:12px}
+.mi-ropa .hueco{height:104px}
+
+/* presentación: un solo botón grande */
+.boton-jugar{position:absolute;left:35px;right:35px;top:742px;height:70px;font-size:30px;font-weight:600;background:#000;color:#f7f4ea;border-radius:40px}
+.boton-jugar:active{transform:scale(.97)}
+
+.acciones{position:absolute;left:0;right:0;top:702px;display:flex;justify-content:center;gap:10px}
+.acciones .boton-mi-ropa{position:static;transform:none;padding:0 18px}
+.acciones .boton-mi-ropa[hidden]{display:none}
+.acciones .boton-mi-ropa:disabled{opacity:.6}

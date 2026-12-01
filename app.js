@@ -1,85 +1,46 @@
-/* Lourdes — Armá su outfit
-   Las prendas son capas PNG en img/ (mismo lienzo vertical 2:3 que lourdes_base.png).
-   Si una imagen todavía no existe, se dibuja una prenda de prueba de color. */
+/* Lourdes — De fiesta en fiesta (según el Figma "Final - prototipo") */
 (() => {
   'use strict';
+  const $ = (s) => document.querySelector(s);
+  const F = 'img/figma/';
+  const el = (tag, cls, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css; return e; };
 
-  const COLORS = { mostaza:'#DFAE26', ladrillo:'#B9382B', oliva:'#5F6D3C', naranja:'#D46424', azul:'#67858E', crema:'#F6F0E4', tinta:'#2B2118' };
-  const ORDER = ['mostaza','ladrillo','oliva','naranja','azul','crema','tinta','mostaza'];
-  const INK = COLORS.tinta;
-
-  // categorías y prendas: [etiqueta del archivo, nombre que se ve]
-  const CATS = [
-    { id:'top',    label:'Top',     focus:{ x:.50, y:.33, z:2.4 }, items:[['garden','Garden'],['carnaval','Carnaval'],['mar','Mar'],['rooftop','Rooftop'],['playa','Playa'],['mostaza','Mostaza'],['oliva','Oliva'],['ladrillo','Ladrillo']] },
-    { id:'bottom', label:'Abajo',   focus:{ x:.50, y:.62, z:1.7 }, items:[['garden','Garden'],['carnaval','Carnaval'],['mar','Mar'],['rooftop','Rooftop'],['playa','Playa'],['naranja','Naranja'],['oliva','Oliva'],['azul','Azul']] },
-    { id:'shoes',  label:'Zapatos', focus:{ x:.50, y:.93, z:3.3 }, items:[['garden','Garden'],['carnaval','Carnaval'],['mar','Mar'],['rooftop','Rooftop'],['playa','Playa'],['ladrillo','Ladrillo'],['crema','Crema'],['marron','Marrón']] },
-    { id:'bag',    label:'Cartera', focus:{ x:.73, y:.58, z:3.5 }, items:[['garden','Garden'],['carnaval','Carnaval'],['mar','Mar'],['rooftop','Rooftop'],['playa','Playa']] },
-    { id:'obj',    label:'Objeto',  focus:{ x:.73, y:.62, z:3.5 }, items:[['sombrilla','Sombrilla'],['sombrero','Sombrero'],['llaves','Llaves'],['antiparras','Antiparras'],['zapato','Zapato dorado']] }
-  ];
-  const LAYER_ORDER = ['bottom','top','shoes','bag','obj']; // de abajo hacia arriba
-  const PARTIES = [['garden','Garden party'],['carnaval','Carnaval'],['mar','Alta mar'],['rooftop','Rooftop'],['playa','Playa']];
-
-  const state = { top:0, bottom:0, shoes:0, bag:0, obj:0, bg:'garden', cat:'top' };
-  const real = {}; // clave -> url real (si la imagen existe)
-
-  /* ---------- imágenes: reales o de prueba ---------- */
-  const svgUrl = (svg) => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-  const wrap = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450">${inner}</svg>`;
-  const st = `stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"`;
-  const SKIN = '#E8B58F', HAIR = '#6B3E26';
-
-  function baseSVG() {
-    return wrap(`
-      <rect x="106" y="22" width="88" height="80" rx="30" fill="${HAIR}"/>
-      <rect x="122" y="255" width="22" height="160" fill="${SKIN}"/><rect x="156" y="255" width="22" height="160" fill="${SKIN}"/>
-      <ellipse cx="132" cy="417" rx="20" ry="9" fill="${SKIN}"/><ellipse cx="168" cy="417" rx="20" ry="9" fill="${SKIN}"/>
-      <rect x="92" y="104" width="16" height="130" rx="8" fill="${SKIN}"/><rect x="192" y="104" width="16" height="130" rx="8" fill="${SKIN}"/>
-      <rect x="108" y="206" width="84" height="56" rx="6" fill="#FFFFFF" ${st}/>
-      <rect x="108" y="98" width="84" height="116" rx="10" fill="${COLORS.crema}" ${st}/>
-      <rect x="140" y="80" width="20" height="22" fill="${SKIN}"/>
-      <ellipse cx="150" cy="55" rx="32" ry="33" fill="${SKIN}"/>
-      <rect x="118" y="22" width="64" height="20" rx="10" fill="${HAIR}"/>
-      <ellipse cx="150" cy="23" rx="42" ry="17" fill="${INK}"/>
-      <circle cx="124" cy="20" r="2.6" fill="#fff"/><circle cx="144" cy="13" r="2.6" fill="#fff"/><circle cx="164" cy="16" r="2.6" fill="#fff"/><circle cx="182" cy="24" r="2.6" fill="#fff"/>
-      <rect x="184" y="14" width="26" height="10" rx="4" fill="${INK}" transform="rotate(-25 184 14)"/>
-      <rect x="186" y="24" width="26" height="10" rx="4" fill="${INK}" transform="rotate(12 186 24)"/>
-      <circle cx="136" cy="58" r="2.8" fill="${INK}"/><circle cx="162" cy="58" r="2.8" fill="${INK}"/>
-      <rect x="142" y="72" width="16" height="2.6" rx="1.3" fill="${INK}"/>`);
-  }
-  function placeholderSVG(cat, idx, tag) {
-    const i = idx + 1;
-    const col = (name) => COLORS[name];
-    if (cat === 'top') { const c = col(ORDER[i-1]);
-      return wrap(`<rect x="98" y="94" width="104" height="116" rx="12" fill="${c}" ${st}/><rect x="84" y="98" width="22" height="44" rx="8" fill="${c}" ${st}/><rect x="194" y="98" width="22" height="44" rx="8" fill="${c}" ${st}/>`); }
-    if (cat === 'bottom') { const c = col(ORDER[(i+2)%8]);
-      return wrap(i%2 === 1
-        ? `<path d="M100 204 L200 204 L228 350 L72 350 Z" fill="${c}" ${st}/>`
-        : `<path d="M104 204 L148 204 L152 410 L110 410 Z" fill="${c}" ${st}/><path d="M152 204 L196 204 L190 410 L148 410 Z" fill="${c}" ${st}/>`); }
-    if (cat === 'shoes') { const c = col(ORDER[(i+4)%8]);
-      return wrap(`<rect x="106" y="408" width="46" height="24" rx="11" fill="${c}" ${st}/><rect x="148" y="408" width="46" height="24" rx="11" fill="${c}" ${st}/>`); }
-    if (cat === 'bag') { const c = col(ORDER[(i+1)%8]);
-      return wrap(`<line x1="190" y1="102" x2="214" y2="240" stroke="${INK}" stroke-width="3"/><rect x="198" y="238" width="44" height="38" rx="8" fill="${c}" ${st}/>`); }
-    // objetos
-    const gold = '#DEAD4C';
-    const shapes = {
-      sombrilla:`<line x1="218" y1="250" x2="218" y2="334" stroke="${INK}" stroke-width="3"/><path d="M192 264 Q218 214 244 264 Z" fill="${COLORS.crema}" ${st}/>`,
-      sombrero:`<ellipse cx="226" cy="262" rx="32" ry="11" fill="${gold}" ${st}/><rect x="212" y="236" width="28" height="26" rx="9" fill="${gold}" ${st}/>`,
-      llaves:`<circle cx="214" cy="258" r="8" fill="none" stroke="${gold}" stroke-width="4"/><rect x="220" y="256" width="22" height="5" fill="${gold}" ${st}/><circle cx="206" cy="272" r="7" fill="${COLORS.ladrillo}" ${st}/>`,
-      antiparras:`<circle cx="208" cy="264" r="11" fill="${COLORS.azul}" ${st}/><circle cx="234" cy="264" r="11" fill="${COLORS.azul}" ${st}/>`,
-      zapato:`<path d="M202 280 L226 280 L230 266 L218 246 L208 266 Z" fill="${gold}" ${st}/>`
-    };
-    return wrap(shapes[tag] || '');
-  }
-
-  const fileFor = (cat, idx, tag) => `img/${cat}_${idx+1}_${tag}.png`;
-  const keyOf = (cat, idx) => `${cat}:${idx}`;
-  const srcFor = (cat, idx) => {
-    const c = CATS.find(x => x.id === cat); const tag = c.items[idx][0];
-    return real[keyOf(cat, idx)] || svgUrl(placeholderSVG(cat, idx, tag));
+  const FIESTAS = {
+    praia:     { nombre:'Festa na praia', color:'#24584a' },
+    carnaval:  { nombre:'Carnaval',       color:'#1f3c7d' },
+    concierto: { nombre:'Concierto',      color:'#1d4569' },
+    skybar:    { nombre:'Skybar Party',   color:'#6e440d' },
+    garden:    { nombre:'Garden Party',   color:'#8c3d0a' },
+    obelisco:  { nombre:'Obelisco',       color:'#102c6a' },
+    altamar:   { nombre:'Alta Mar',       color:'#16324a' },
+    pool:      { nombre:'Pool Party',     color:'#a30056' }
   };
-  const baseSrc = () => real['base'] || svgUrl(baseSVG());
 
-  /* ---------- imágenes reales: sacar el fondo y acomodarlas sobre el cuerpo ---------- */
+  /* flechas: nombre y posición en el Figma.
+     top, pantalón y zapatos se recortan de las imágenes de Lourdes ya vestida (img/look_<fiesta>.png).
+     El accesorio es un dibujo aparte (img/bag_N_xxx.png). */
+  const CATS = [
+    { id:'top',    label:'top',       plural:'tops',       ly:309, iy:329, dy:334 },
+    { id:'bag',    label:'accesorio', plural:'accesorios', ly:387, iy:402, dy:407, tags:['garden','carnaval','mar','rooftop','playa'] },
+    { id:'bottom', label:'pantalón',  plural:'pantalones', ly:468, iy:485, dy:471 },
+    { id:'shoes',  label:'zapatos',   plural:'zapatos',    ly:610, iy:630, dy:635 }
+  ];
+  /* Capas sobre el lienzo de 1024 x 1536: un solo cuerpo (la imagen base) y encima solo la tela de cada prenda */
+  // dónde termina la tela de cada parte de abajo, dónde empieza cada calzado y dónde empieza cada pantalón o pollera
+  const DOBLADILLO = { praia:1296, carnaval:1294, concierto:1325, skybar:1302, garden:1314, obelisco:900, altamar:1343, pool:900 };
+  const CALZADO = { praia:1305, carnaval:1360, concierto:1350, skybar:1320, garden:1355, obelisco:1322, altamar:1350, pool:1380 };
+  const CINTURA = { praia:555, carnaval:542, concierto:554, skybar:550, garden:555, obelisco:557, altamar:553, pool:580 };
+  const PIE = 1390;   // desde acá se cambia el pie entero (los tacos tienen otra forma que el pie descalzo)
+  // límite entre los brazos y el cuerpo: [alto, izquierda, derecha]
+  const BORDE = [[500,415,608],[560,410,612],[660,392,630],[740,372,650],[860,366,656]];
+  const borde = (y, lado) => {
+    let k = 1; while (k < BORDE.length - 1 && BORDE[k][0] < y) k++;
+    const [y0, ...a] = BORDE[k-1], [y1, ...b] = BORDE[k], t = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
+    return Math.round(a[lado] + (b[lado] - a[lado]) * t);
+  };
+  const estado = { fiesta:'praia', looks:{}, miRopa:{} };
+  const look = () => estado.looks[estado.fiesta] || (estado.looks[estado.fiesta] = { top:0, bag:0, bottom:0, shoes:0 });
+
   const W0 = 1024, H0 = 1536; // lienzo de la imagen base
   // dónde va cada categoría sobre el cuerpo (en píxeles del lienzo 1024 x 1536)
   const FIT = {
@@ -89,14 +50,7 @@
     bag:    { by:'max', size:240, ax:650, ay:760,  anchor:'center' },
     obj:    { by:'max', size:260, ax:690, ay:830,  anchor:'center' }
   };
-  // ajustes puntuales por prenda: 'categoria:numero' -> cambios sobre FIT
-  const FIT_ITEM = {
-    // largo de cada pollera o pantalón, desde la cintura (en píxeles del lienzo)
-    'bottom:1':{ size:850 }, 'bottom:2':{ size:880 }, 'bottom:3':{ size:880 }, 'bottom:4':{ size:850 },
-    'bottom:5':{ size:800 }, 'bottom:6':{ size:560 }, 'bottom:7':{ size:880 }, 'bottom:8':{ size:860 },
-    // ancho de los tops con mangas
-    'top:2':{ size:380 }, 'top:6':{ size:340 }, 'top:8':{ size:340 }, 'top:5':{ size:240, maxH:200 }
-  };
+  const FIT_ITEM = {};
 
   const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
   const probe = (url) => loadImg(url).then(() => true, () => false);
@@ -151,113 +105,426 @@
     return out.toDataURL('image/png');
   }
 
-  async function probeAll() {
-    const base = 'img/lourdes_base.png';
-    if (await probe(base)) real['base'] = await prepare(base, null, 0).catch(() => base);
-    for (const c of CATS) for (let idx = 0; idx < c.items.length; idx++) {
-      const url = fileFor(c.id, idx, c.items[idx][0]);
-      if (await probe(url)) real[keyOf(c.id, idx)] = await prepare(url, c.id, idx + 1).catch(() => null) || undefined;
+
+  /* ---------- imágenes disponibles ---------- */
+  const lista = { top:[], bottom:[], shoes:[], bag:[] };
+  // img/acc_<nombre>.png, en el orden en que aparecen con las flechas
+  const ACCESORIOS = ['cartera_cuero','cartera_paja','cartera_marina','cartera_negra','bolso_playa','collar_dorado','collar_caracoles'];
+  const sueltos = { top:{}, bottom:{} };   // recortes propios (img/recortes/), opcionales
+  let baseImg = null, cajaBase = null;
+
+  // borra el blanco que quedó encerrado entre los brazos y el cuerpo
+  function vaciarHuecos(ctx) {
+    const img = ctx.getImageData(0, 0, W0, H0), px = img.data;
+    const blanco = (p) => px[p*4+3] > 20 && px[p*4] >= 249 && px[p*4+1] >= 249 && px[p*4+2] >= 249;
+    const visto = new Uint8Array(W0 * H0);
+    for (let y = 430; y < 900; y++) for (let x = 300; x < 730; x++) {
+      const inicio = y * W0 + x; if (visto[inicio] || !blanco(inicio)) continue;
+      const zona = [inicio]; visto[inicio] = 1; let sx = 0, sy = 0;
+      for (let k = 0; k < zona.length; k++) {
+        const p = zona[k]; sx += p % W0; sy += (p / W0) | 0;
+        for (const q of [p-1, p+1, p-W0, p+W0]) if (q >= 0 && q < W0*H0 && !visto[q] && blanco(q)) { visto[q] = 1; zona.push(q); }
+      }
+      const cx = sx / zona.length, cy = sy / zona.length;
+      if (zona.length > 60 && (cx < 440 || cx > 585) && cy > 430 && cy < 880) for (const p of zona) px[p*4+3] = 0;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // saca el fondo y devuelve la imagen en un lienzo, con la caja que ocupa la figura
+  async function recortar(url) {
+    const im = await loadImg(url);
+    const cv = el('canvas'); cv.width = W0; cv.height = H0;
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0, W0, H0);
+    const caja = removeBackground(ctx, W0, H0);
+    vaciarHuecos(ctx);
+    // centro de la cabeza, para alinear
+    const alto = Math.round(caja.h * .1), d = ctx.getImageData(0, caja.y, W0, alto).data;
+    let suma = 0, n = 0;
+    for (let p = 0; p < W0 * alto; p++) if (d[p * 4 + 3] > 20) { suma += p % W0; n++; }
+    caja.cabeza = n ? suma / n : caja.x + caja.w / 2;
+    return { cv, caja };
+  }
+  // acomoda una Lourdes vestida para que coincida con la base (misma altura, cabeza y pies)
+  function alinear({ cv, caja }) {
+    const out = el('canvas'); out.width = W0; out.height = H0;
+    const e = cajaBase.h / caja.h;
+    out.getContext('2d').drawImage(cv, cajaBase.cabeza - caja.cabeza * e, (cajaBase.y + cajaBase.h) - (caja.y + caja.h) * e, W0 * e, H0 * e);
+    return out;
+  }
+  const pixeles = (cv) => cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W0, H0).data;
+
+  /* ---------- piel: un solo tono en todo el cuerpo ---------- */
+  let PIEL = [244, 195, 156];
+  const esPiel = (d, i) => d[i+3] > 200 && d[i] > 195 && Math.abs(d[i] - PIEL[0]) < 30 && Math.abs(d[i+1] - PIEL[1]) < 30 &&
+    Math.abs(d[i+2] - PIEL[2]) < 36 && d[i] - d[i+1] >= 28 && d[i+1] - d[i+2] >= 12;
+  // marca la piel y la deja de un solo color. Solo valen las zonas grandes: las flores claras de una pollera no son piel
+  function aplanarPiel(px) {
+    const piel = new Uint8Array(W0 * H0), visto = new Uint8Array(W0 * H0), candidato = new Uint8Array(W0 * H0);
+    for (let p = 0; p < W0 * H0; p++) if (esPiel(px, p * 4)) candidato[p] = 1;
+    for (let inicio = 0; inicio < W0 * H0; inicio++) {
+      if (!candidato[inicio] || visto[inicio]) continue;
+      const zona = [inicio]; visto[inicio] = 1;
+      for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0])
+        if (q >= 0 && q < W0*H0 && candidato[q] && !visto[q]) { visto[q] = 1; zona.push(q); }
+      // en los pies también cuentan los huecos chicos entre las tiras
+      if (zona.length < 2500 && inicio < 1300 * W0) continue;
+      for (const p of zona) { piel[p] = 1; px[p*4] = PIEL[0]; px[p*4+1] = PIEL[1]; px[p*4+2] = PIEL[2]; }
+    }
+    return piel;
+  }
+
+  /* ---------- capas ---------- */
+  // dónde la base tiene ropa interior blanca (con su contorno): ahí se ve lo que muestre la prenda elegida
+  const interior = { top:null, bottom:null };
+  function dilatar(m, radio) {
+    const paso = (origen, salto) => {
+      const s = new Uint8Array(W0 * H0);
+      for (let p = 0; p < W0 * H0; p++) if (origen[p]) for (let k = -radio; k <= radio; k++) { const q = p + k * salto; if (q >= 0 && q < W0 * H0) s[q] = 1; }
+      return s;
+    };
+    return paso(paso(m, 1), W0);
+  }
+  function marcarInterior(px) {
+    for (const [zona, x0, x1, y0, y1] of [['top', 405, 620, 368, 478], ['bottom', 366, 660, 556, 780]]) {
+      const m = new Uint8Array(W0 * H0);
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = (y * W0 + x) * 4;
+        if (px[i+3] > 200 && px[i] > 240 && px[i+1] > 240 && px[i+2] > 240) m[y * W0 + x] = 1;
+      }
+      interior[zona] = dilatar(m, 4);
     }
   }
 
-  /* ---------- dibujar ---------- */
-  const $ = (s) => document.querySelector(s);
-  function paintFigure(el) {
-    el.innerHTML = '';
-    const mk = (src, alt) => { const im = document.createElement('img'); im.src = src; im.alt = alt || ''; im.draggable = false; el.appendChild(im); };
-    mk(baseSrc(), 'Lourdes');
-    for (const cat of LAYER_ORDER) { if (state[cat] > 0) mk(srcFor(cat, state[cat] - 1), cat); }
-  }
-  function paintAllFigures() { paintFigure($('#figure')); }
-
-  function thumbFor(cat, idx) {
-    const c = CATS.find(x => x.id === cat); const f = c.focus;
-    const box = document.createElement('div'); box.className = 'thumb';
-    const im = document.createElement('img'); im.src = srcFor(cat, idx); im.alt = '';
-    // el recorte muestra la zona del cuerpo donde va la prenda
-    const W = 100 * f.z; // % del ancho del recuadro
-    im.style.width = W + '%';
-    im.style.left = (50 - W * f.x) + '%';
-    im.style.top = (50 - W * 1.5 * f.y) + '%';
-    box.appendChild(im); return box;
-  }
-
-  function paintTabs() {
-    const nav = $('#tabs'); nav.innerHTML = '';
-    for (const c of CATS) {
-      const b = document.createElement('button'); b.className = 'tab' + (state.cat === c.id ? ' on' : ''); b.textContent = c.label; b.type = 'button';
-      b.addEventListener('click', () => { state.cat = c.id; paintTabs(); paintGrid(); });
-      nav.appendChild(b);
+  // la tela de un look, sin piel ni fondo, dentro de la zona que diga "sirve(x, y)"
+  function capaDe(px, piel, sirve) {
+    const posible = new Uint8Array(W0 * H0), oscuro = new Uint8Array(W0 * H0);
+    for (let p = 0; p < W0 * H0; p++) {
+      const i = p * 4;
+      if (px[i+3] < 40 || piel[p] || !sirve(p % W0, (p / W0) | 0)) continue;
+      if (px[i] + px[i+1] + px[i+2] < 210) oscuro[p] = 1; else posible[p] = 1;
     }
+    // solo cuentan las manchas: las líneas finas del cuerpo no son tela
+    const todos = (m, p, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (!m[p + a * W0 + b]) return false; return true; };
+    const nucleo = new Uint8Array(W0 * H0);
+    for (let p = W0 * 4; p < W0 * (H0 - 4); p++)
+      if ((posible[p] && todos(posible, p, 1)) || (oscuro[p] && todos(oscuro, p, 3))) nucleo[p] = 1;
+    const cerca = dilatar(nucleo, 5);   // la tela más su contorno
+    const capa = [];
+    for (let p = 0; p < W0 * H0; p++) if (cerca[p] && (posible[p] || oscuro[p])) capa.push(p);
+    return capa;
   }
-  function paintGrid() {
-    const g = $('#grid'); g.innerHTML = '';
-    const c = CATS.find(x => x.id === state.cat);
-    c.items.forEach(([tag, name], idx) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'item' + (state[c.id] === idx + 1 ? ' on' : '');
-      const box = document.createElement('div'); box.className = 'box'; box.appendChild(thumbFor(c.id, idx)); b.appendChild(box);
-      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name; b.appendChild(nm);
-      b.addEventListener('click', () => { state[c.id] = state[c.id] === idx + 1 ? 0 : idx + 1; refresh(); });
-      g.appendChild(b);
+
+  // saca el halo blanco que quedó entre los brazos y el cuerpo
+  function sacarHalo(px) {
+    const claro = (p) => px[p*4+3] > 20 && px[p*4] > 234 && px[p*4+1] > 234 && px[p*4+2] > 234;
+    const pila = [];
+    for (let p = 300 * W0; p < 950 * W0; p++) if (claro(p) && (!px[(p-1)*4+3] || !px[(p+1)*4+3] || !px[(p-W0)*4+3] || !px[(p+W0)*4+3])) pila.push(p);
+    while (pila.length) { const p = pila.pop(); if (!claro(p)) continue; px[p*4+3] = 0; pila.push(p-1, p+1, p-W0, p+W0); }
+  }
+  // tiras y breteles: son finos, así que se reconocen porque la base no tiene nada parecido ahí
+  function tirasFinas(px, piel) {
+    const tiras = [];
+    for (let y = 252; y < 500; y++) for (let x = 425; x < 600; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if (px[i+3] < 100 || piel[p]) continue;
+      let parecido = false;
+      for (let a = -3; a <= 3 && !parecido; a++) for (let b = -3; b <= 3; b++) {
+        const j = (p + a * W0 + b) * 4;
+        if (baseImg[j+3] > 100 && Math.abs(px[i] - baseImg[j]) + Math.abs(px[i+1] - baseImg[j+1]) + Math.abs(px[i+2] - baseImg[j+2]) < 90) { parecido = true; break; }
+      }
+      // con un margen de 2 px, para que la tira no quede cortada donde cruza una línea
+      if (!parecido) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (px[(p + a * W0 + b) * 4 + 3] > 100) tiras.push(p + a * W0 + b);
+    }
+    return tiras;
+  }
+
+  function capas(clave, px, piel) {
+    const sinCabeza = (x, y) => y > 250 && !(y < 275 && x < 440);
+    const mangas = clave === 'carnaval';
+    const enCuerpo = (x, y) => {   // el pantalón de carnaval no puede traer pegados los puños de su blusa
+      if (!mangas || y >= 720) return true;
+      const abre = Math.max(0, y - 575) * .36;
+      return x >= 427 - abre && x <= 596 + abre;
+    };
+    const top = capaDe(px, piel, (x, y) => sinCabeza(x, y) && (y < (clave === 'pool' ? 500 : CINTURA[clave] + (clave === 'obelisco' ? -4 : 8)) || (mangas && y < 860 && (x < borde(y, 0) || x > borde(y, 1)))));
+    const bottom = capaDe(px, piel, (x, y) => y >= CINTURA[clave] + (clave === 'obelisco' ? 3 : -4) && y < DOBLADILLO[clave] + 6 && enCuerpo(x, y));
+    for (const p of tirasFinas(px, piel)) top.push(p);
+    const shoes = [];   // del calzado va todo lo que no sea piel: así no se pierden las tiras finas
+    for (let p = CALZADO[clave] * W0; p < W0 * H0; p++) if (px[p*4+3] > 40 && !piel[p]) shoes.push(p);
+    return { clave, px, top, bottom, shoes, enCuerpo };
+  }
+
+  // pixeles que no se parecen a nada de la base en el mismo lugar (para los accesorios)
+  function capaNueva(px, piel) {
+    const nuevo = new Uint8Array(W0 * H0);
+    for (let p = 235 * W0; p < W0 * (H0 - 4); p++) {
+      const i = p * 4;
+      if (px[i+3] < 100 || piel[p]) continue;
+      let parecido = false;
+      for (let a = -3; a <= 3 && !parecido; a++) for (let b = -3; b <= 3; b++) {
+        const j = (p + a * W0 + b) * 4;
+        if (baseImg[j+3] > 100 && Math.abs(px[i] - baseImg[j]) + Math.abs(px[i+1] - baseImg[j+1]) + Math.abs(px[i+2] - baseImg[j+2]) < 80) { parecido = true; break; }
+      }
+      if (!parecido) nuevo[p] = 1;
+    }
+    // fuera las rayitas sueltas; al resto se le suma su contorno
+    const visto = new Uint8Array(W0 * H0), grande = new Uint8Array(W0 * H0);
+    for (let inicio = 0; inicio < W0 * H0; inicio++) {
+      if (!nuevo[inicio] || visto[inicio]) continue;
+      const zona = [inicio]; visto[inicio] = 1;
+      for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0, zona[k]-W0-1, zona[k]-W0+1, zona[k]+W0-1, zona[k]+W0+1])
+        if (q >= 0 && q < W0*H0 && nuevo[q] && !visto[q]) { visto[q] = 1; zona.push(q); }
+      if (zona.length >= 60) for (const p of zona) grande[p] = 1;
+    }
+    const cerca = dilatar(grande, 2), capa = [];
+    for (let p = 0; p < W0 * H0; p++) if (cerca[p] && px[p*4+3] > 100 && !piel[p]) capa.push(p);
+    return capa;
+  }
+
+  // corrimiento de cada pierna para que el pie del calzado empalme justo con la de la base
+  function centro(px, y, x0, x1) {
+    let suma = 0, n = 0;
+    for (let x = x0; x < x1; x++) if (px[(y * W0 + x) * 4 + 3] > 100) { suma += x; n++; }
+    return n ? suma / n : null;
+  }
+  function ponerCalzado(d, S) {
+    const medio = 512, corr = [[0, medio], [medio, W0]].map(([a, b]) => {
+      const x = centro(baseImg, PIE, a, b), z = centro(S.px, PIE, a, b);
+      return x === null || z === null ? 0 : Math.round(x - z);
     });
+    for (let y = PIE; y < H0; y++) d.fill(0, y * W0 * 4, (y + 1) * W0 * 4);
+    const poner = (p) => {
+      const x = p % W0, nx = x + corr[x < medio ? 0 : 1];
+      if (nx >= 0 && nx < W0) d.set(S.px.subarray(p * 4, p * 4 + 4), (p + nx - x) * 4);
+    };
+    for (let p = PIE * W0; p < W0 * H0; p++) if (S.px[p*4+3]) poner(p);
+    for (const p of S.shoes) if (p < PIE * W0) poner(p);   // tiras y medias por encima del tobillo
   }
-  function paintSlots() {
-    const s = $('#slots'); s.innerHTML = '';
-    for (const c of CATS) {
-      const d = document.createElement('div'); const on = state[c.id] > 0; d.className = 'slot' + (on ? ' full' : ''); d.title = c.label;
-      if (on) {
-        d.appendChild(thumbFor(c.id, state[c.id] - 1));
-        const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Sacar ' + c.label);
-        x.addEventListener('click', () => { state[c.id] = 0; refresh(); }); d.appendChild(x);
-      } else { d.textContent = c.label; }
-      s.appendChild(d);
+
+  const cargando = (async () => {
+    const b = await recortar('img/lourdes_base.png'); cajaBase = b.caja;
+    const original = pixeles(b.cv);
+    PIEL = [0, 1, 2].map(k => original[(1050 * W0 + 440) * 4 + k]);
+    marcarInterior(original); aplanarPiel(original); baseImg = original;
+    pintar();
+    for (const clave of Object.keys(FIESTAS)) {
+      const url = `img/look_${clave}.png`;
+      if (!await probe(url)) continue;
+      const px = pixeles(alinear(await recortar(url)));
+      sacarHalo(px);
+      const item = capas(clave, px, aplanarPiel(px));
+      for (const z of ['top','bottom','shoes']) lista[z].push(item);
+      for (const z of ['top','bottom']) {
+        const propio = `img/recortes/${z}_${clave}.png`;
+        if (await probe(propio)) sueltos[z][clave] = await loadImg(propio);
+      }
     }
-  }
-  function paintBgPick() {
-    const p = $('#bgpick'); p.innerHTML = '';
-    for (const [k, nm] of PARTIES) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = state.bg === k ? 'on' : ''; b.title = nm; b.setAttribute('aria-label', nm);
-      const im = document.createElement('img'); im.src = `img/bg_${k}.jpg`; im.alt = nm; b.appendChild(im);
-      b.addEventListener('click', () => { state.bg = k; refresh(); }); p.appendChild(b);
+    // accesorios: cada imagen es Lourdes con una sola cosa puesta; la capa es lo que la base no tiene
+    for (const nombre of ACCESORIOS) {
+      const url = `img/acc_${nombre}.png`;
+      if (!await probe(url)) continue;
+      const px = pixeles(alinear(await recortar(url)));
+      sacarHalo(px);
+      const piel = aplanarPiel(px);
+      lista.bag.push({ px, capa: capaNueva(px, piel) });
     }
+    pintar();
+  })();
+
+  function componer() {
+    const cv = el('canvas'); cv.width = W0; cv.height = H0;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!baseImg) return cv;
+    const propia = estado.miRopa[estado.fiesta];   // look hecho con la ropa de la persona
+    if (propia) { ctx.drawImage(propia, 0, 0); return cv; }
+    const l = look();
+    const T = l.top ? lista.top[l.top - 1] : null, B = l.bottom ? lista.bottom[l.bottom - 1] : null, S = l.shoes ? lista.shoes[l.shoes - 1] : null;
+    const out = new ImageData(new Uint8ClampedArray(baseImg), W0, H0), d = out.data;
+    const copiar = (src, p) => d.set(src.subarray(p * 4, p * 4 + 4), p * 4);
+    // 1. donde había ropa interior, lo que muestre la prenda
+    if (T) for (let p = 0; p < W0 * H0; p++) if (interior.top[p]) copiar(T.px, p);
+    if (B) for (let p = 0; p < W0 * H0; p++) if (interior.bottom[p]) {
+      if (B.enCuerpo(p % W0, (p / W0) | 0)) copiar(B.px, p); else d[p*4+3] = 0;
+    }
+    // la panza queda de un solo tono: se emparejan los brillos que dejaba la ropa interior
+    for (let y = 440; y < 640; y++) for (let x = 425; x < 600; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if ((!T && interior.top[p]) || (!B && interior.bottom[p])) continue;
+      if (d[i+3] > 20 && d[i] > 205 && d[i+1] > 165 && d[i+2] > 135) { d[i] = PIEL[0]; d[i+1] = PIEL[1]; d[i+2] = PIEL[2]; d[i+3] = 255; }
+    }
+    // 2. calzado, 3. parte de abajo (puede taparlo) y 4. top
+    if (S) ponerCalzado(d, S);
+    if (B) for (const p of B.bottom) copiar(B.px, p);
+    if (T) for (const p of T.top) copiar(T.px, p);
+    if (l.bag) for (const p of lista.bag[l.bag - 1].capa) copiar(lista.bag[l.bag - 1].px, p);
+    // borra las motas blancas que quedan pegadas al fondo
+    const claro = (p) => d[p*4+3] > 20 && d[p*4] > 236 && d[p*4+1] > 236 && d[p*4+2] > 236;
+    const pila = [];
+    for (let p = 400 * W0; p < 950 * W0; p++) if (claro(p) && (!d[(p-1)*4+3] || !d[(p+1)*4+3] || !d[(p-W0)*4+3] || !d[(p+W0)*4+3])) pila.push(p);
+    while (pila.length) { const p = pila.pop(); if (!claro(p)) continue; d[p*4+3] = 0; pila.push(p-1, p+1, p-W0, p+W0); }
+    ctx.putImageData(out, 0, 0);
+    // recortes propios: van encima, sin mover ni cambiar de tamaño
+    if (B && sueltos.bottom[B.clave]) ctx.drawImage(sueltos.bottom[B.clave], 0, 0, W0, H0);
+    if (T && sueltos.top[T.clave]) ctx.drawImage(sueltos.top[T.clave], 0, 0, W0, H0);
+    return cv;
   }
-  function paintBg() { $('#bg').src = `img/bg_${state.bg}.jpg`; }
-  function refresh() { paintBg(); paintBgPick(); paintAllFigures(); paintTabs(); paintGrid(); paintSlots(); }
+  function pintarFigura(cont) { cont.innerHTML = ''; cont.appendChild(componer()); }
+  function pintar() {
+    pintarFigura($('#figura')); pintarFigura($('#figura-final'));
+    $('#otra-vez').hidden = !estado.miRopa[estado.fiesta];   // solo si el look salió de "Usar mi ropa"
+  }
+
+  let t;
+  function avisar(texto) {
+    const a = $('#aviso'); a.textContent = texto; a.classList.add('visible');
+    clearTimeout(t); t = setTimeout(() => a.classList.remove('visible'), 2200);
+  }
+  async function cambiar(cat, paso) {
+    if (!baseImg || !lista[cat.id].length) { avisar('Cargando la ropa…'); await cargando; $('#aviso').classList.remove('visible'); }
+    const n = lista[cat.id].length;
+    if (!n) { avisar(`Todavía faltan los dibujos de ${cat.plural}.`); return; }
+    delete estado.miRopa[estado.fiesta];   // las flechas vuelven al juego
+    const l = look(); l[cat.id] = (l[cat.id] + paso + n + 1) % (n + 1); pintar();
+  }
+
+  // lo que usa miropa.js
+  window.Lourdes = {
+    recortar, alinear,
+    listo: cargando,
+    base: () => baseImg,
+    avisar,
+    fiesta: () => estado.fiesta,
+    mostrarMiRopa(fiesta, lienzo) { estado.miRopa[fiesta] = lienzo; pintar(); }
+  };
 
   /* ---------- pantallas ---------- */
-  const screens = { intro:$('#intro'), game:$('#game'), result:$('#result') };
-  function show(name) { Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name)); window.scrollTo(0, 0); }
-  function resetAll() { state.top = state.bottom = state.shoes = state.bag = state.obj = 0; state.cat = 'top'; refresh(); }
+  // paso del juego, a dónde vuelve "Atrás" y qué hace el botón principal de cada pantalla
+  const NAV = {
+    portada:    null,
+    intro:      null,   // la presentación solo tiene el botón grande de Jugar
+    calendario: { paso:1, atras:'intro',      seguir:null },
+    vestidor:   { paso:2, atras:'calendario', seguir:['¡Listo!', () => terminar()] },
+    final:      { paso:3, atras:'vestidor',   seguir:['Otra fiesta', () => mostrar('calendario')] }
+  };
+  let pantalla = 'portada';
+  function mostrar(id) {
+    pantalla = id;
+    $('#aviso').classList.remove('visible');
+    document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
+    const enFiesta = id === 'vestidor' || id === 'final';
+    const f = $('#fondo'); f.style.display = enFiesta ? 'block' : 'none';
+    if (enFiesta) f.style.backgroundImage = `url(${F}bg_${estado.fiesta}.jpg)`;
+    const color = id === 'portada' ? '#e0dac4' : '#f7f4ea';
+    document.documentElement.style.background = document.body.style.background = color;
+    const nav = NAV[id];
+    $('#barra').hidden = $('#pasos').hidden = !nav;
+    if (!nav) return;
+    document.querySelectorAll('#pasos li').forEach(li => {
+      const n = Number(li.dataset.paso);
+      li.className = n === nav.paso ? 'actual' : n < nav.paso ? 'hecho' : '';
+      li.querySelector('b').textContent = n < nav.paso ? '✓' : n;
+      if (n === nav.paso) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    const s = $('#nav-seguir');
+    s.style.visibility = nav.seguir ? 'visible' : 'hidden';
+    s.textContent = nav.seguir ? nav.seguir[0] : '';
+  }
 
-  $('#btn-start').addEventListener('click', () => { show('game'); const m = $('#mision'); if (!sessionStorageSafe('visto')) { m.hidden = false; } });
-  $('#btn-vamos').addEventListener('click', () => { $('#mision').hidden = true; sessionStorageSafe('visto', '1'); });
-  $('#btn-home').addEventListener('click', () => show('intro'));
-  $('#btn-home2').addEventListener('click', () => show('intro'));
-  $('#btn-reset').addEventListener('click', resetAll);
-  $('#btn-again').addEventListener('click', () => show('game'));
-  $('#btn-listo').addEventListener('click', () => {
-    $('#bg-result').src = `img/bg_${state.bg}.jpg`; paintFigure($('#figure-result')); show('result');
+  // ¡Listo!: muestra el look con su puntaje
+  async function terminar() {
+    await cargando;
+    const escena = await loadImg(`${F}bg_${estado.fiesta}.jpg`);
+    const r = window.Puntaje.puntuar(componer(), escena, baseImg);
+    if (!r) { avisar('Primero vestila: usá las flechas.'); return; }
+    estado.puntaje = r;
+    pintar();
+    const cuadros = (colores) => colores.map(c => `<i style="background:${c}"></i>`).join('');
+    const estrellas = Math.max(1, Math.round(r.puntos / 20));
+    $('#puntaje').innerHTML =
+      `<div class="nota"><strong>${r.puntos}</strong><small>de 100</small></div>
+       <div class="detalle">
+         <p class="frase">${window.Puntaje.frase(r.puntos)}</p>
+         <p class="estrellas" aria-label="${estrellas} de 5 estrellas">${'★'.repeat(estrellas)}<span>${'★'.repeat(5 - estrellas)}</span></p>
+         <p class="muestras"><em>Su look</em>${cuadros(r.ropa)}</p>
+         <p class="muestras"><em>La escena</em>${cuadros(r.escena)}</p>
+       </div>`;
+    mostrar('final');
+  }
+
+  function entrar(clave) {
+    estado.fiesta = clave;
+    const f = FIESTAS[clave];
+    for (const s of ['#escena', '#escena-final']) $(s).src = `${F}bg_${clave}.jpg`;
+    for (const s of ['#nombre', '#nombre-final']) { $(s).textContent = f.nombre; $(s).style.color = f.color; }
+    for (const s of ['#ticket', '#ticket-final']) { $(s).src = `img/tickets/${clave}.png`; $(s).parentElement.classList.toggle('barras', ['praia','obelisco','altamar'].includes(clave)); }
+    pintar(); mostrar('vestidor');
+  }
+
+  /* ---------- portada: lunares ---------- */
+  [[1,10,11],[2,10,246.18],[3,226.93,11],[4,226.93,246.18],[1,10,486],[2,10,721.18],[3,226.93,486],[4,226.93,721.18]].forEach(([n,x,y]) => {
+    const im = el('img', '', `left:${x}px;top:${y}px`); im.src = `${F}lunares_${n}.svg`; im.alt = ''; $('#lunares').appendChild(im);
   });
-  function sessionStorageSafe(k, v) { try { if (v !== undefined) sessionStorage.setItem(k, v); return sessionStorage.getItem(k); } catch (e) { return null; } }
+
+  /* ---------- paso 1: las entradas en grande ---------- */
+  // nombre, color del texto y si el dibujo tiene código de barras a la derecha
+  const ENTRADAS = [
+    ['praia', 'Festa na<br>praia', '#3f7565', true], ['carnaval', 'Carnaval!', '#385999'],
+    ['concierto', 'Concierto!', '#2f5f86'], ['skybar', 'Skybar<br>Party', '#8a5d22'],
+    ['garden', 'Garden<br>Party', '#b85a1e'], ['obelisco', 'Obelisco', '#123378', true],
+    ['altamar', 'Alta Mar', '#1e425d', true], ['pool', 'Pool<br>Party', '#c4006b']
+  ];
+  for (const [clave, texto, color, barras] of ENTRADAS) {
+    const b = el('button', 'entrada' + (barras ? ' barras' : ''), `color:${color}`);
+    b.type = 'button'; b.setAttribute('aria-label', FIESTAS[clave].nombre);
+    b.innerHTML = `<img src="img/tickets/${clave}.png" alt=""><span>${texto}</span>`;
+    b.addEventListener('click', () => entrar(clave));
+    $('#entradas').appendChild(b);
+  }
+
+  /* ---------- flechas ---------- */
+  for (const c of CATS) {
+    const et = el('span','etiqueta',`top:${c.ly}px`); et.textContent = c.label; $('#flechas').appendChild(et);
+    for (const [lado, x, y, paso] of [['izq',22,c.iy,-1], ['der',292,c.dy,1]]) {
+      const b = el('button','flecha ' + lado,`left:${x}px;top:${y}px`); b.type = 'button';
+      b.setAttribute('aria-label', `${paso < 0 ? 'Anterior' : 'Siguiente'} ${c.label}`);
+      b.innerHTML = `<span class="mitad a"></span><span class="mitad b"></span><img class="punta" src="${F}volver.svg" alt="">`;
+      b.addEventListener('click', () => cambiar(c, paso)); $('#flechas').appendChild(b);
+    }
+  }
 
   /* ---------- guardar imagen ---------- */
-  async function savePNG() {
-    const W = 1000, H = 1250;
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
-    const bg = await loadImg(`img/bg_${state.bg}.jpg`);
-    const r = Math.max(W / bg.width, H / bg.height); const bw = bg.width * r, bh = bg.height * r;
-    ctx.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh);
-    const figH = H * 0.94, figW = figH * 2 / 3, fx = (W - figW) / 2, fy = H - figH - H * 0.02;
-    const srcs = [baseSrc()]; for (const cat of LAYER_ORDER) if (state[cat] > 0) srcs.push(srcFor(cat, state[cat] - 1));
-    for (const s of srcs) { const im = await loadImg(s); ctx.drawImage(im, fx, fy, figW, figH); }
-    ctx.fillStyle = 'rgba(246,240,228,.92)'; ctx.fillRect(0, H - 86, W, 86);
-    ctx.fillStyle = INK; ctx.font = '600 34px Fraunces, Georgia, serif'; ctx.textBaseline = 'middle'; ctx.fillText('Lourdes · A dónde vamos', 36, H - 43);
-    const a = document.createElement('a'); a.download = 'look-de-lourdes.png';
-    cv.toBlob((b) => { a.href = URL.createObjectURL(b); document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
+  async function guardar() {
+    const W = 780, H = 1688, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+    const bg = await loadImg(`${F}bg_${estado.fiesta}.jpg`);
+    // fondo suave: se achica y se vuelve a agrandar (funciona en todos los celulares)
+    const chico = document.createElement('canvas'); chico.width = W / 5; chico.height = H / 5;
+    const r = Math.max(chico.width / bg.width, chico.height / bg.height);
+    chico.getContext('2d').drawImage(bg, (chico.width - bg.width * r) / 2, 0, bg.width * r, bg.height * r);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(chico, 0, 0, W, H);
+    ctx.drawImage(componer(), 40, 360, 700, 1050);
+    await document.fonts.load('80px "Dawning of a New Day"');
+    ctx.textAlign = 'center'; ctx.shadowColor = '#f7f4ea'; ctx.shadowBlur = 18;
+    ctx.fillStyle = FIESTAS[estado.fiesta].color; ctx.font = '84px "Dawning of a New Day", cursive'; ctx.fillText(FIESTAS[estado.fiesta].nombre, W / 2, 220);
+    ctx.fillStyle = '#222'; ctx.font = '600 56px Fraunces, Georgia, serif'; ctx.fillText('Lourdes', W / 2, 1530);
+    if (estado.puntaje) { ctx.font = '40px Fraunces, Georgia, serif'; ctx.fillText(`Combinación: ${estado.puntaje.puntos} de 100`, W / 2, 1600); }
+    cv.toBlob((b) => { const a = el('a'); a.download = `lourdes-${estado.fiesta}.png`; a.href = URL.createObjectURL(b); document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
   }
-  $('#btn-save').addEventListener('click', () => { savePNG().catch(() => alert('No pude guardar la imagen. Probá sacar una captura de pantalla.')); });
 
-  /* ---------- inicio ---------- */
-  probeAll().then(() => { paintFigure($('#figure-intro')); refresh(); }).catch(() => {});
-  paintFigure($('#figure-intro')); refresh();
+  $('#ir-intro').addEventListener('click', () => mostrar('intro'));
+  $('#jugar').addEventListener('click', () => { mostrar('calendario'); $('#ayuda').hidden = false; });
+  $('#nav-atras').addEventListener('click', () => mostrar(NAV[pantalla].atras));
+  $('#nav-inicio').addEventListener('click', () => mostrar('portada'));
+  $('#nav-seguir').addEventListener('click', () => NAV[pantalla].seguir[1]());
+  $('#abrir-ayuda').addEventListener('click', () => { $('#ayuda').hidden = false; $('#cerrar-ayuda').focus(); });
+  $('#cerrar-ayuda').addEventListener('click', () => { $('#ayuda').hidden = true; });
+  $('#guardar').addEventListener('click', () => guardar().catch(() => alert('No pude guardar la imagen. Probá con una captura de pantalla.')));
+
+  function ajustar() {
+    const margen = window.innerWidth >= 600 ? 32 : 0;
+    const zona = $('#marco');   // ya descuenta la isla y la barra de inicio del celular
+    const e = Math.min((zona.clientWidth - margen) / 390, (zona.clientHeight - margen) / 844);
+    $('#lienzo').style.transform = `translate(-50%,-50%) scale(${e})`;
+  }
+  window.addEventListener('resize', ajustar); ajustar(); mostrar('portada');
 })();
