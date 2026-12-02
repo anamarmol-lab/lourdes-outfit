@@ -247,38 +247,135 @@
       const abre = Math.max(0, y - 575) * .36;
       return x >= 427 - abre && x <= 596 + abre;
     };
-    const top = capaDe(px, piel, (x, y) => sinCabeza(x, y) && (y < (clave === 'pool' ? 500 : CINTURA[clave] + (clave === 'obelisco' ? -4 : 8)) || (mangas && y < 860 && (x < borde(y, 0) || x > borde(y, 1)))));
+    const top = capaDe(px, piel, (x, y) => sinCabeza(x, y) && (y < (clave === 'pool' ? 500 : CINTURA[clave] - 6) || (mangas && y < 860 && (x < borde(y, 0) || x > borde(y, 1)))));
     const bottom = capaDe(px, piel, (x, y) => y >= CINTURA[clave] + (clave === 'obelisco' ? 3 : -4) && y < DOBLADILLO[clave] + 6 && enCuerpo(x, y));
     for (const p of tirasFinas(px, piel)) top.push(p);
     const shoes = [];   // del calzado va todo lo que no sea piel: así no se pierden las tiras finas
     for (let p = CALZADO[clave] * W0; p < W0 * H0; p++) if (px[p*4+3] > 40 && !piel[p]) shoes.push(p);
     return { clave, px, top, bottom, shoes, enCuerpo };
   }
-
-  // pixeles que no se parecen a nada de la base en el mismo lugar (para los accesorios)
-  function capaNueva(px, piel) {
-    const nuevo = new Uint8Array(W0 * H0);
-    for (let p = 235 * W0; p < W0 * (H0 - 4); p++) {
-      const i = p * 4;
-      if (px[i+3] < 100 || piel[p]) continue;
-      let parecido = false;
-      for (let a = -3; a <= 3 && !parecido; a++) for (let b = -3; b <= 3; b++) {
-        const j = (p + a * W0 + b) * 4;
-        if (baseImg[j+3] > 100 && Math.abs(px[i] - baseImg[j]) + Math.abs(px[i+1] - baseImg[j+1]) + Math.abs(px[i+2] - baseImg[j+2]) < 80) { parecido = true; break; }
-      }
-      if (!parecido) nuevo[p] = 1;
-    }
-    // fuera las rayitas sueltas; al resto se le suma su contorno
-    const visto = new Uint8Array(W0 * H0), grande = new Uint8Array(W0 * H0);
+  // piel clara y sin brillo: los pedazos que no se pudieron emparejar con el tono de la base
+  const esPielClara = (d, i) => d[i] > 236 && d[i] - d[i+1] >= 24 && d[i] - d[i+1] <= 60 && d[i+1] - d[i+2] >= 14 && d[i+1] - d[i+2] <= 42 && d[i+2] > 160;
+  // una zona es lisa si los píxeles de alrededor casi no cambian de color (la piel); la paja tiene líneas oscuras de trama
+  const lisa = (d, p) => { const i = p * 4; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const j = (p + a * W0 + b) * 4; if (Math.abs(d[i] - d[j]) + Math.abs(d[i+1] - d[j+1]) + Math.abs(d[i+2] - d[j+2]) > 45) return false; } return true; };
+  // deja la piel pareja para comparar con la base. A diferencia de aplanarPiel, también cuenta los pedazos chicos y compactos
+  // (la correa parte el abdomen en dos), pero no las líneas largas y finas, como una correa de paja, que tiene color de piel
+  function aplanarParaComparar(px) {
+    const candidato = new Uint8Array(W0 * H0), visto = new Uint8Array(W0 * H0);
+    for (let p = 0; p < W0 * H0; p++) if (esPiel(px, p * 4)) candidato[p] = 1;
     for (let inicio = 0; inicio < W0 * H0; inicio++) {
-      if (!nuevo[inicio] || visto[inicio]) continue;
+      if (!candidato[inicio] || visto[inicio]) continue;
+      const zona = [inicio]; visto[inicio] = 1; let x0 = W0, x1 = 0, y0 = H0, y1 = 0;
+      for (let k = 0; k < zona.length; k++) {
+        const p = zona[k], x = p % W0, y = (p / W0) | 0;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - W0, p + W0]) if (q >= 0 && q < W0 * H0 && candidato[q] && !visto[q]) { visto[q] = 1; zona.push(q); }
+      }
+      const compacto = zona.length / ((x1 - x0 + 1) * (y1 - y0 + 1)) > 0.22;
+      if (zona.length < 2500 && !(zona.length >= 250 && compacto) && inicio < 1300 * W0) continue;
+      for (const p of zona) { px[p*4] = PIEL[0]; px[p*4+1] = PIEL[1]; px[p*4+2] = PIEL[2]; }
+    }
+  }
+
+  // la imagen de un accesorio tiene el cuerpo corrido unos píxeles respecto de la base: se busca cuánto y se la corre de vuelta
+  function alinearFino(px) {
+    let mejor = [0, 0], menor = Infinity;
+    for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+      let suma = 0;
+      for (let y = 250; y < 830; y += 4) for (let x = 380; x < 670; x += 4) {
+        const i = (y * W0 + x) * 4, j = ((y + dy) * W0 + x + dx) * 4;
+        suma += Math.abs(baseImg[i] - px[j]) + Math.abs(baseImg[i+1] - px[j+1]) + Math.abs(baseImg[i+2] - px[j+2]);
+      }
+      if (suma < menor) { menor = suma; mejor = [dx, dy]; }
+    }
+    const [dx, dy] = mejor;
+    if (!dx && !dy) return px;
+    const salida = new Uint8ClampedArray(px.length);
+    for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) {
+      const sx = x + dx, sy = y + dy;
+      if (sx < 0 || sx >= W0 || sy < 0 || sy >= H0) continue;
+      salida.set(px.subarray((sy * W0 + sx) * 4, (sy * W0 + sx) * 4 + 4), (y * W0 + x) * 4);
+    }
+    return salida;
+  }
+
+  // la capa de un accesorio: lo que la imagen tiene de más respecto de la base, con todo lo que queda encerrado en su contorno
+  function capaNueva(px, original) {
+    const enZona = (p) => { const x = p % W0, y = (p / W0) | 0; return x >= 385 && x <= 715 && y >= 240 && y <= 830; };
+    const fuerte = new Uint8Array(W0 * H0);
+    for (let y = 240; y <= 830; y++) for (let x = 385; x <= 715; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if (px[i+3] < 100) continue;
+      // el blanco del top y del short de la base no es parte del accesorio (ni los bordes que quedan corridos alrededor)
+      const blanco = px[i] > 232 && px[i+1] > 232 && px[i+2] > 232;
+      if (blanco && ((interior.top[p] || interior.bottom[p]) || (x >= 392 && x <= 635 && y >= 350 && y <= 495) || (y >= 540 && y <= 800))) continue;
+      // la piel clara y lisa que sobra (por el abdomen partido) no es accesorio; la paja, en cambio, tiene trama
+      if (esPielClara(original, i) && lisa(original, p)) continue;
+      // el borde inferior del top blanco de la base queda corrido en la imagen: sus líneas oscuras no son accesorio
+      if (y >= 436 && y <= 490 && x >= 392 && x <= 642 && Math.max(px[i], px[i+1], px[i+2]) < 120 && Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2]) < 20) continue;
+      const hayBase = baseImg[i+3] > 100;
+      if (!hayBase || Math.abs(px[i] - baseImg[i]) + Math.abs(px[i+1] - baseImg[i+1]) + Math.abs(px[i+2] - baseImg[i+2]) > 32) fuerte[p] = 1;
+    }
+    // se borran las líneas finas (de 1 a 3 px): son contornos del cuerpo corridos un pelito en la imagen, no la cartera.
+    // Si quedaran, se pegarían a la correa y se tomaría como cartera una parte enorme del torso.
+    // Lo blanco, negro o gris (como los contornos del cuerpo) tiene que ser más grueso para valer; lo de color (correa, cartera) no.
+    const macizo = new Uint8Array(W0 * H0);
+    for (let y = 243; y < 828; y++) for (let x = 388; x < 712; x++) {
+      const p = y * W0 + x;
+      if (!fuerte[p]) continue;
+      const i = p * 4, neutro = Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2]) < 45, r = neutro ? 2 : 1;
+      let todo = true;
+      for (let a = -r; a <= r && todo; a++) for (let b = -r; b <= r; b++) if (!fuerte[p + a * W0 + b]) { todo = false; break; }
+      if (todo) macizo[p] = 1;
+    }
+    const abierto = dilatar(macizo, 2);
+    for (let p = 0; p < W0 * H0; p++) if (!abierto[p]) fuerte[p] = 0;
+    // solo valen las manchas con cuerpo (una cartera, una correa)
+    const visto = new Uint8Array(W0 * H0), valido = new Uint8Array(W0 * H0);
+    for (let inicio = 0; inicio < W0 * H0; inicio++) {
+      if (!fuerte[inicio] || visto[inicio]) continue;
       const zona = [inicio]; visto[inicio] = 1;
       for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0, zona[k]-W0-1, zona[k]-W0+1, zona[k]+W0-1, zona[k]+W0+1])
-        if (q >= 0 && q < W0*H0 && nuevo[q] && !visto[q]) { visto[q] = 1; zona.push(q); }
-      if (zona.length >= 60) for (const p of zona) grande[p] = 1;
+        if (q >= 0 && q < W0*H0 && fuerte[q] && !visto[q]) { visto[q] = 1; zona.push(q); }
+      const conCuerpo = zona.some((p) => macizo[p]);
+      if (zona.length >= 60 && conCuerpo) for (const p of zona) valido[p] = 1;
     }
-    const cerca = dilatar(grande, 2), capa = [];
-    for (let p = 0; p < W0 * H0; p++) if (cerca[p] && px[p*4+3] > 100 && !piel[p]) capa.push(p);
+    // donde la paja se parece a la piel la correa queda cortada en tramos: se cierran esos huecos (dilatar y volver a achicar)
+    const ancha = dilatar(valido, 11), negativo = new Uint8Array(W0 * H0);
+    for (let p = 0; p < W0 * H0; p++) negativo[p] = ancha[p] ? 0 : 1;
+    const comida = dilatar(negativo, 11);
+    const cierre = new Uint8Array(W0 * H0);   // lo que agregó el cierre: se revisa aparte
+    for (let p = 0; p < W0 * H0; p++) if (!comida[p] && px[p*4+3] > 100 && !valido[p]) { valido[p] = 1; cierre[p] = 1; }
+    const borde = dilatar(valido, 2);
+    // lo que queda encerrado por el contorno también es del accesorio (la paja se parece a la piel, pero está adentro)
+    const fuera = new Uint8Array(W0 * H0), pila = [0];
+    fuera[0] = 1;
+    while (pila.length) {
+      const p = pila.pop(), x = p % W0;
+      for (const q of [x > 0 ? p - 1 : -1, x < W0 - 1 ? p + 1 : -1, p - W0, p + W0]) if (q >= 0 && q < W0 * H0 && !fuera[q] && !borde[q]) { fuera[q] = 1; pila.push(q); }
+    }
+    // solo se rellenan los huecos chicos (el interior de una cartera): una zona enorme encerrada no es un accesorio
+    const hueco = new Uint8Array(W0 * H0), mirado = new Uint8Array(W0 * H0);
+    for (let inicio = 0; inicio < W0 * H0; inicio++) {
+      if (fuera[inicio] || borde[inicio] || mirado[inicio]) continue;
+      const zona = [inicio]; mirado[inicio] = 1;
+      for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0])
+        if (q >= 0 && q < W0 * H0 && !fuera[q] && !borde[q] && !mirado[q]) { mirado[q] = 1; zona.push(q); }
+      if (zona.length <= 9000) for (const p of zona) hueco[p] = 1;
+    }
+    const capa = [];
+    // lo que se rellena por estar encerrado no puede ser piel de verdad (esa es del cuerpo, no del accesorio)
+    const esCuerpo = (p) => { const i = p * 4; return [[0, 0, 0].map((_, k) => PIEL[k]), [251, 213, 184]].some((c) => Math.abs(original[i] - c[0]) < 14 && Math.abs(original[i+1] - c[1]) < 14 && Math.abs(original[i+2] - c[2]) < 14); };
+    // el contorno que se le suma al accesorio no debe traer blanco del top o del short de la base, ni piel
+    const sobra = (p) => {
+      const i = p * 4, x = p % W0, y = (p / W0) | 0;
+      const blanco = original[i] > 240 && original[i+1] > 240 && original[i+2] > 240;
+      return (blanco && ((x >= 385 && x <= 640 && y >= 340 && y <= 500) || y >= 530)) || esCuerpo(p) || (esPielClara(original, i) && lisa(original, p));
+    };
+    for (let p = 0; p < W0 * H0; p++) {
+      if (px[p*4+3] <= 100 || !enZona(p)) continue;
+      if ((valido[p] && !(cierre[p] && sobra(p))) || (borde[p] && !sobra(p)) || (hueco[p] && !esCuerpo(p))) capa.push(p);
+    }
     return capa;
   }
 
@@ -324,10 +421,10 @@
     for (const nombre of ACCESORIOS) {
       const url = `img/acc_${nombre}.png`;
       if (!await probe(url)) continue;
-      const px = pixeles(alinear(await recortar(url)));
-      sacarHalo(px);
-      const piel = aplanarPiel(px);
-      lista.bag.push({ px, capa: capaNueva(px, piel) });
+      const px0 = pixeles(alinear(await recortar(url)));
+      sacarHalo(px0); const px = alinearFino(px0);          // con los colores originales, que es lo que se dibuja
+      const plano = new Uint8ClampedArray(px); aplanarParaComparar(plano);   // con la piel pareja, para comparar con la base
+      lista.bag.push({ px, capa: capaNueva(plano, px) });
     }
     pintar();
   })();
@@ -386,6 +483,8 @@
     if (!n) { avisar(`Todavía faltan los dibujos de ${cat.plural}.`); return; }
     delete estado.miRopa[estado.fiesta];   // las flechas vuelven al juego
     const l = look(); l[cat.id] = (l[cat.id] + paso + n + 1) % (n + 1); pintar();
+    // la figura "salta" un poquito cada vez que cambia la ropa
+    const f = $('#figura'); f.classList.remove('cambio'); void f.offsetWidth; f.classList.add('cambio');
   }
 
   // lo que usa miropa.js
@@ -408,13 +507,18 @@
     final:      { paso:3, atras:'vestidor',   seguir:['Otra fiesta', () => mostrar('calendario')] }
   };
   let pantalla = 'portada';
+  const ORDEN = ['portada', 'intro', 'calendario', 'vestidor', 'final'];
   function mostrar(id) {
+    // la pantalla entra desde la derecha si avanzás y desde la izquierda si volvés
+    $('#lienzo').dataset.dir = ORDEN.indexOf(id) >= ORDEN.indexOf(pantalla) ? 'adelante' : 'atras';
     pantalla = id;
+    // el video de Lourdes saludando solo se reproduce mientras se ve la presentación
+    if (typeof saluda !== 'undefined' && saluda.isConnected) { if (id === 'intro') { saluda.currentTime = 0; saluda.play().catch(() => {}); } else saluda.pause(); }
     $('#aviso').classList.remove('visible');
     document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
     const enFiesta = id === 'vestidor' || id === 'final';
     const f = $('#fondo'); f.style.display = enFiesta ? 'block' : 'none';
-    if (enFiesta) f.style.backgroundImage = `url(${F}bg_${estado.fiesta}.jpg)`;
+    if (enFiesta) f.style.backgroundImage = `url(${id === 'vestidor' && estado.fondo ? estado.fondo : `${F}bg_${estado.fiesta}.jpg`})`;
     const color = id === 'portada' ? '#e0dac4' : '#f7f4ea';
     document.documentElement.style.background = document.body.style.background = color;
     const nav = NAV[id];
@@ -424,6 +528,7 @@
       const n = Number(li.dataset.paso);
       li.className = n === nav.paso ? 'actual' : n < nav.paso ? 'hecho' : '';
       li.querySelector('b').textContent = n < nav.paso ? '✓' : n;
+      li.querySelector('button').disabled = !(n < nav.paso);   // solo se puede volver a un paso que ya pasaste
       if (n === nav.paso) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
     const s = $('#nav-seguir');
@@ -439,23 +544,39 @@
     if (!r) { avisar('Primero vestila: usá las flechas.'); return; }
     estado.puntaje = r;
     pintar();
-    const cuadros = (colores) => colores.map(c => `<i style="background:${c}"></i>`).join('');
     const estrellas = Math.max(1, Math.round(r.puntos / 20));
     $('#puntaje').innerHTML =
       `<div class="nota"><strong>${r.puntos}</strong><small>de 100</small></div>
        <div class="detalle">
          <p class="frase">${window.Puntaje.frase(r.puntos)}</p>
-         <p class="estrellas" aria-label="${estrellas} de 5 estrellas">${'★'.repeat(estrellas)}<span>${'★'.repeat(5 - estrellas)}</span></p>
-         <p class="muestras"><em>Su look</em>${cuadros(r.ropa)}</p>
-         <p class="muestras"><em>La escena</em>${cuadros(r.escena)}</p>
+         <p class="estrellas" aria-label="${estrellas} de 5 estrellas">${Array.from({ length: 5 }, (_, k) => k < estrellas
+           ? `<span class="e" style="animation-delay:${.5 + k * .15}s">★</span>` : '<span class="v">★</span>').join('')}</p>
        </div>`;
     mostrar('final');
+    // el número sube contando hasta el puntaje
+    const numero = $('#puntaje strong'), quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!quieto) {
+      let t0 = null; numero.textContent = '0';
+      const contar = (t) => {
+        t0 = t0 === null ? t : t0;
+        const k = Math.min(1, (t - t0) / 1000);
+        numero.textContent = Math.round(r.puntos * (1 - (1 - k) ** 3));
+        if (k < 1) requestAnimationFrame(contar);
+      };
+      requestAnimationFrame(contar);
+    }
   }
 
   function entrar(clave) {
     estado.fiesta = clave;
     const f = FIESTAS[clave];
     for (const s of ['#escena', '#escena-final']) $(s).src = `${F}bg_${clave}.jpg`;
+    $('#escena').classList.remove('estampado'); delete estado.fondo;
+    probe(`img/fondo_${clave}.png`).then((hay) => {   // el estampado de la fiesta reemplaza a la escena desenfocada en el paso 2
+      if (!hay || estado.fiesta !== clave) return;
+      estado.fondo = `img/fondo_${clave}.png`; $('#escena').src = estado.fondo; $('#escena').classList.add('estampado');
+      if (pantalla === 'vestidor') $('#fondo').style.backgroundImage = `url(${estado.fondo})`;
+    });
     for (const s of ['#nombre', '#nombre-final']) { $(s).textContent = f.nombre; $(s).style.color = f.color; }
     for (const s of ['#ticket', '#ticket-final']) { $(s).src = `img/tickets/${clave}.png`; $(s).parentElement.classList.toggle('barras', ['praia','obelisco','altamar'].includes(clave)); }
     pintar(); mostrar('vestidor');
@@ -474,8 +595,8 @@
     ['garden', 'Garden<br>Party', '#b85a1e'], ['obelisco', 'Obelisco', '#123378', true],
     ['altamar', 'Alta Mar', '#1e425d', true], ['pool', 'Pool<br>Party', '#c4006b']
   ];
-  for (const [clave, texto, color, barras] of ENTRADAS) {
-    const b = el('button', 'entrada' + (barras ? ' barras' : ''), `color:${color}`);
+  for (const [n, [clave, texto, color, barras]] of ENTRADAS.entries()) {
+    const b = el('button', 'entrada' + (barras ? ' barras' : ''), `color:${color};--n:${n}`);
     b.type = 'button'; b.setAttribute('aria-label', FIESTAS[clave].nombre);
     b.innerHTML = `<img src="img/tickets/${clave}.png" alt=""><span>${texto}</span>`;
     b.addEventListener('click', () => entrar(clave));
@@ -483,10 +604,10 @@
   }
 
   /* ---------- flechas ---------- */
-  for (const [fila, c] of CATS.entries()) {
-    const et = el('span','etiqueta',`--fila:${fila}`); et.textContent = c.label; $('#flechas').appendChild(et);
+  const ALTURA = { top:.25, bag:.42, bottom:.60, shoes:.88 };   // a qué altura del cuerpo va cada flecha
+  for (const c of CATS) {
     for (const [lado, x, paso] of [['izq',22,-1], ['der',292,1]]) {
-      const b = el('button','flecha ' + lado,`left:${x}px;--fila:${fila}`); b.type = 'button';
+      const b = el('button','flecha ' + lado,`left:${x}px;--pos:${ALTURA[c.id]}`); b.type = 'button';
       b.setAttribute('aria-label', `${paso < 0 ? 'Anterior' : 'Siguiente'} ${c.label}`);
       b.innerHTML = `<span class="mitad a"></span><span class="mitad b"></span><img class="punta" src="${F}volver.svg" alt="">`;
       b.addEventListener('click', () => cambiar(c, paso)); $('#flechas').appendChild(b);
@@ -502,17 +623,52 @@
     const r = Math.max(chico.width / bg.width, chico.height / bg.height);
     chico.getContext('2d').drawImage(bg, (chico.width - bg.width * r) / 2, 0, bg.width * r, bg.height * r);
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(chico, 0, 0, W, H);
-    ctx.drawImage(componer(), 40, 360, 700, 1050);
+    ctx.drawImage(componer(), 40, 300, 700, 1050);
     await document.fonts.load('80px "Dawning of a New Day"');
-    ctx.textAlign = 'center'; ctx.shadowColor = '#f7f4ea'; ctx.shadowBlur = 18;
-    ctx.fillStyle = FIESTAS[estado.fiesta].color; ctx.font = '84px "Dawning of a New Day", cursive'; ctx.fillText(FIESTAS[estado.fiesta].nombre, W / 2, 220);
-    ctx.fillStyle = '#222'; ctx.font = '600 56px Fraunces, Georgia, serif'; ctx.fillText('Lourdes', W / 2, 1530);
-    if (estado.puntaje) { ctx.font = '40px Fraunces, Georgia, serif'; ctx.fillText(`Combinación: ${estado.puntaje.puntos} de 100`, W / 2, 1600); }
+    await document.fonts.load('600 56px Fraunces');
+    const redondo = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+
+    // arriba: el nombre de la fiesta sobre su entrada, como en el juego
+    const clave = estado.fiesta, barras = ['praia', 'obelisco', 'altamar'].includes(clave);
+    const entrada = await loadImg(`img/tickets/${clave}.png`).catch(() => null);
+    const nombre = FIESTAS[clave].nombre;
+    if (entrada) {
+      const ancho = 560, alto = ancho * entrada.naturalHeight / entrada.naturalWidth, x0 = (W - ancho) / 2, y0 = 56;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; ctx.drawImage(entrada, x0, y0, ancho, alto); ctx.restore();
+      const util = ancho * (barras ? .56 : .70); let px = 92;
+      ctx.font = `700 ${px}px "Dawning of a New Day", cursive`;
+      while (ctx.measureText(nombre).width > util && px > 30) { px -= 3; ctx.font = `700 ${px}px "Dawning of a New Day", cursive`; }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = FIESTAS[clave].color;
+      ctx.fillText(nombre, x0 + ancho * (barras ? .39 : .5), y0 + alto / 2 + 4);
+    } else {   // si falta el dibujo de la entrada, el nombre va sobre una tarjeta clara
+      redondo(120, 70, 540, 150, 40); ctx.fillStyle = 'rgba(247,244,234,.95)'; ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = FIESTAS[clave].color; ctx.font = '700 84px "Dawning of a New Day", cursive'; ctx.fillText(nombre, W / 2, 148);
+    }
+
+    // abajo: tarjeta clara con el nombre, el puntaje y el QR para jugar
+    const ty = 1380, th = 270;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+    redondo(36, ty, W - 72, th, 44); ctx.fillStyle = 'rgba(247,244,234,.97)'; ctx.fill(); ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#444'; redondo(36, ty, W - 72, th, 44); ctx.stroke();
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = '#111';
+    ctx.font = '600 68px Fraunces, Georgia, serif'; ctx.fillText('Lourdes', 84, ty + 100);
+    ctx.fillStyle = '#222'; ctx.font = '40px Fraunces, Georgia, serif';
+    ctx.fillText(estado.puntaje ? `Puntaje: ${estado.puntaje.puntos} de 100` : 'De fiesta en fiesta', 84, ty + 160);
+    ctx.fillStyle = '#444'; ctx.font = '30px Fraunces, Georgia, serif'; ctx.fillText('Armá el tuyo, escaneá el QR', 84, ty + 214);
+    const qr = await loadImg('img/qr.png').catch(() => null);
+    if (qr) { ctx.drawImage(qr, W - 36 - 44 - 200, ty + 35, 200, 200); }
+    ctx.textAlign = 'center';
     cv.toBlob((b) => { const a = el('a'); a.download = `lourdes-${estado.fiesta}.png`; a.href = URL.createObjectURL(b); document.body.appendChild(a); a.click(); a.remove(); }, 'image/png');
   }
 
   $('#ir-intro').addEventListener('click', () => mostrar('intro'));
   $('#jugar').addEventListener('click', () => { mostrar('calendario'); $('#ayuda').hidden = false; });
+  // tocar un paso ya hecho vuelve a esa pantalla (los que faltan no se pueden tocar)
+  const DESTINO = { 1:'calendario', 2:'vestidor' };
+  document.querySelectorAll('#pasos li').forEach((li) => li.querySelector('button').addEventListener('click', () => {
+    const paso = Number(li.dataset.paso), actual = NAV[pantalla];
+    if (actual && paso < actual.paso) mostrar(DESTINO[paso]);
+  }));
   $('#nav-atras').addEventListener('click', () => mostrar(NAV[pantalla].atras));
   $('#nav-inicio').addEventListener('click', () => mostrar('portada'));
   $('#nav-seguir').addEventListener('click', () => NAV[pantalla].seguir[1]());
@@ -543,6 +699,31 @@
     lienzo.style.transform = `translate(-50%,-50%) scale(${e})`;
   }
   window.addEventListener('resize', ajustar);
+  window.addEventListener('orientationchange', ajustar);
+  window.addEventListener('pageshow', ajustar);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', ajustar);
+  // cualquier cambio del espacio disponible (barras de Safari, cambiar el tamaño del panel) vuelve a acomodar el juego
+  if (window.ResizeObserver) new ResizeObserver(ajustar).observe($('#marco'));
+  /* ---------- "Ella es Lourdes": si existe img/lourdes_sentada.png, reemplaza a la imagen de la hoja de poses ---------- */
+  probe('img/lourdes_sentada.png').then(async (hay) => {
+    if (!hay) return;
+    // se le saca el fondo, así no importa si el blanco no es perfecto
+    const im = await loadImg('img/lourdes_sentada.png'), cv = el('canvas');
+    cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0);
+    removeBackground(ctx, cv.width, cv.height);
+    $('.sentada img').src = cv.toDataURL('image/png'); $('.sentada').classList.add('nueva');
+  });
+
+  /* ---------- si existe img/lourdes_saluda.mp4, el video reemplaza a la imagen ---------- */
+  const saluda = document.createElement('video');
+  saluda.className = 'saluda'; saluda.muted = true; saluda.loop = true; saluda.playsInline = true; saluda.preload = 'auto';
+  saluda.setAttribute('playsinline', ''); saluda.setAttribute('muted', ''); saluda.setAttribute('aria-label', 'Lourdes saludando');
+  saluda.addEventListener('canplay', () => {   // solo se muestra cuando ya puede reproducirse; si no hay video, queda la imagen
+    $('.sentada').appendChild(saluda); $('.sentada').classList.add('con-video');
+    if (pantalla === 'intro') saluda.play().catch(() => {});
+  }, { once: true });
+  saluda.src = 'img/lourdes_saluda.mp4';
+
   ajustar(); mostrar('portada');
 })();

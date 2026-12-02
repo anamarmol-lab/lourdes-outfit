@@ -225,3 +225,117 @@ button:focus-visible{outline:3px solid #385999;outline-offset:2px;border-radius:
 .barra button.seguir{display:flex;flex-direction:row;align-items:center;justify-content:center;line-height:1}
 .mi-ropa .hoja{max-height:100%;overflow-y:auto}
 .ayuda .tarjeta{max-height:100%;overflow-y:auto}
+
+/* sin nombres junto a las flechas: cada una queda a la altura de lo que cambia */
+.flecha{top:calc(170px + var(--pos) * var(--figura,480px) - 32px * var(--flecha,1))}
+.etiqueta{display:none}
+/* fondo estampado de la fiesta */
+.escena.estampado{left:0;width:100%;filter:none;object-fit:cover}
+
+/* portada: el botón sube y se mueve un poquito, como una cinta al viento */
+#portada .cinta.grande{top:500px;animation:torcer 2.6s ease-in-out infinite;transform-origin:center}
+#portada .cinta.grande:active{animation:none;transform:translateX(-50%) scale(.96)}
+#portada .jugar-pista{top:606px;animation:latir 2.6s ease-in-out infinite}
+@keyframes torcer{
+  0%,100%{transform:translateX(-50%) rotate(-2.5deg) scale(1)}
+  50%{transform:translateX(-50%) rotate(2.5deg) scale(1.035)}
+}
+@keyframes latir{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  #portada .cinta.grande,#portada .jugar-pista{animation:none}
+}
+
+/* pasos: los ya hechos se pueden tocar para volver */
+.pasos button{display:flex;align-items:center;gap:6px;font:inherit;color:inherit}
+.pasos button:disabled{cursor:default}
+.pasos li.hecho button{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pasos li.hecho button:active{transform:scale(.95)}
+
+/* Usar mi ropa: el botón que más tiene que llamar la atención */
+.boton-mi-ropa.llamativo{display:flex;align-items:center;gap:8px;height:46px;padding:0 24px;font-size:19px;font-weight:600;color:#fff;
+  background:linear-gradient(135deg,#d8452b,#b0222f);border:2px solid #fff;border-radius:26px;
+  box-shadow:0 5px 14px rgba(150,30,40,.45);animation:destello 2.4s ease-in-out infinite}
+.boton-mi-ropa.llamativo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.boton-mi-ropa.llamativo:active{animation:none;transform:scale(.95)}
+@keyframes destello{
+  0%,100%{transform:scale(1);box-shadow:0 5px 14px rgba(150,30,40,.45)}
+  50%{transform:scale(1.05);box-shadow:0 7px 20px rgba(150,30,40,.65)}
+}
+@media (prefers-reduced-motion:reduce){.boton-mi-ropa.llamativo{animation:none}}
+
+/* ---------- presentación: Jugar sube y se mueve como la cinta de la portada ---------- */
+.boton-jugar{top:698px;height:66px;animation:torcer-jugar 2.6s ease-in-out infinite}
+.boton-jugar:active{animation:none;transform:scale(.97)}
+@keyframes torcer-jugar{
+  0%,100%{transform:rotate(-2deg) scale(1)}
+  50%{transform:rotate(2deg) scale(1.03)}
+}
+
+/* ---------- movimiento: pantallas y botones con vida ---------- */
+/* de una pantalla a la otra: entra desde la derecha si avanzás y desde la izquierda si volvés */
+@keyframes desde-derecha{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+@keyframes desde-izquierda{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
+#lienzo[data-dir="adelante"] .pantalla.activa{animation:desde-derecha .42s cubic-bezier(.2,.8,.2,1) both}
+#lienzo[data-dir="atras"] .pantalla.activa{animation:desde-izquierda .42s cubic-bezier(.2,.8,.2,1) both}
+
+/* las entradas aparecen una por una, con un rebote */
+@keyframes aparecer{from{opacity:0;scale:.6;translate:0 24px}to{opacity:1;scale:1;translate:0 0}}
+#calendario.activa .entrada{animation:aparecer .55s cubic-bezier(.2,1.25,.4,1) both;animation-delay:calc(var(--n,0) * 70ms + 180ms)}
+
+/* las flechas empujan suavecito hacia su lado */
+@keyframes empujar-izq{0%,100%{translate:0 0}50%{translate:-5px 0}}
+@keyframes empujar-der{0%,100%{translate:0 0}50%{translate:5px 0}}
+.flecha.izq .punta{animation:empujar-izq 1.8s ease-in-out infinite}
+.flecha.der .punta{animation:empujar-der 1.8s ease-in-out infinite}
+
+/* la figura salta un poquito cuando cambia la ropa */
+@keyframes salto{0%{transform:scale(.965) translateY(8px)}55%{transform:scale(1.02) translateY(-4px)}100%{transform:none}}
+.figura.cambio canvas{animation:salto .32s cubic-bezier(.2,.9,.3,1)}
+
+/* el botón principal late despacito */
+@keyframes pulso{0%,100%{scale:1}50%{scale:1.045}}
+.barra button.seguir{animation:pulso 2.2s ease-in-out infinite}
+.barra button.seguir:active{animation:none}
+
+/* las estrellas del puntaje aparecen girando */
+@keyframes estrella{from{opacity:0;transform:scale(0) rotate(-50deg)}to{opacity:1;transform:none}}
+.puntaje .estrellas span{display:inline-block}
+.puntaje .estrellas span.e{color:#c98a14;animation:estrella .5s cubic-bezier(.2,1.4,.4,1) both}
+.puntaje .estrellas span.v{color:#cfc9b8}
+#final.activa .puntaje{animation:aparecer .6s cubic-bezier(.2,1.1,.4,1) .15s both}
+
+/* los pasos de arriba y las tarjetas */
+.pasos b{transition:background .3s,color .3s,border-color .3s}
+@keyframes pop{from{opacity:0;scale:.85}to{opacity:1;scale:1}}
+@keyframes subir{from{opacity:0;translate:0 40px}to{opacity:1;translate:0 0}}
+.ayuda:not([hidden]) .tarjeta{animation:pop .35s cubic-bezier(.2,1.25,.4,1) both}
+.mi-ropa:not([hidden]) .hoja{animation:subir .38s cubic-bezier(.2,.85,.3,1) both}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}
+
+/* entradas: aparecen con rebote y después flotan y se balancean, cada una a su ritmo */
+@keyframes aparecer-entrada{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+@keyframes flotar{
+  0%,100%{translate:0 0;rotate:-1.3deg}
+  50%{translate:0 -6px;rotate:1.3deg}
+}
+#calendario.activa .entrada{
+  animation:aparecer-entrada .55s cubic-bezier(.2,1.25,.4,1) both, flotar calc(3s + var(--n,0) * .23s) ease-in-out infinite;
+  animation-delay:calc(var(--n,0) * 70ms + 180ms), calc(var(--n,0) * 70ms + 800ms);
+}
+#calendario.activa .entrada:nth-child(even){animation-direction:normal, reverse}
+
+/* video de Lourdes saludando: el blanco del video se funde con el color de la pantalla */
+.sentada.con-video img{display:none}
+.sentada video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;background:transparent}
+
+/* Lourdes sentada nueva (img/lourdes_sentada.png): una sola imagen, el blanco se funde con la pantalla */
+.sentada.nueva{left:52px;top:134px;width:286px;height:428px}
+/* para que el blanco se funda con la pantalla, la pantalla necesita su propio color de fondo */
+#intro,#intro .contenido{background:#f7f4ea}   /* el contenedor escalado tiene su propio plano, así que también necesita el color */
+.sentada.nueva img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;object-fit:contain}
+
+/* el blanco de un video casi nunca es perfecto: se aclara un poco para que se funda con el fondo */
+.sentada video{filter:brightness(1.09) contrast(1.05)}

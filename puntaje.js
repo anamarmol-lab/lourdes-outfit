@@ -67,7 +67,7 @@
     return { puntos, ropa: deRopa.slice(0, 4).map(hex), escena: deEscena.slice(0, 5).map(hex) };
   }
 
-  const frase = (p) => p >= 80 ? '¡Combina perfecto!' : p >= 65 ? '¡Muy buena combinación!' : p >= 50 ? 'Combina bastante' : p >= 35 ? 'Le falta un toque' : 'Casi no combina';
+  const frase = (p) => p >= 80 ? '¡Look perfecto!' : p >= 65 ? '¡Muy buen look!' : p >= 50 ? 'Buen look' : p >= 35 ? 'Le falta un toque' : 'Para seguir probando';
 
   window.Puntaje = { puntuar, frase };
 })();
