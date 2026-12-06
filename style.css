@@ -339,3 +339,22 @@ button:focus-visible{outline:3px solid #385999;outline-offset:2px;border-radius:
 
 /* el blanco de un video casi nunca es perfecto: se aclara un poco para que se funda con el fondo */
 .sentada video{filter:brightness(1.09) contrast(1.05)}
+
+/* resultado: guardar la imagen o empezar otro look en la misma fiesta */
+.acciones-final{position:absolute;left:0;right:0;bottom:84px;display:flex;justify-content:center;gap:10px;padding:0 12px}
+.acciones-final .boton-guardar{position:static;transform:none;top:auto;bottom:auto;height:42px;padding:0 16px;font-size:16px}
+.acciones-final .boton-guardar.principal{background:#000;color:#f7f4ea;border-color:#000;font-weight:600}
+.acciones-final .boton-guardar:active{transform:scale(.95)}
+
+/* el panel "Usar mi ropa" va por encima de los pasos y de la barra de abajo */
+.mi-ropa{z-index:6}
+.mi-ropa .hoja{max-height:calc(100% - 12px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* en pantallas bajas se compacta para que el botón se vea sin desplazar */
+.corto .mi-ropa .hoja{padding:16px 20px 18px}
+.corto .mi-ropa h3{font-size:30px;line-height:36px}
+.corto .mi-ropa p{margin-top:5px;font-size:15px;line-height:20px}
+.corto .mi-ropa .mi-pasos{margin-top:6px;font-size:13px;line-height:17px}
+.corto .mi-ropa .huecos{margin:9px 0 2px}
+.corto .mi-ropa .hueco{height:86px}
+.corto .mi-ropa p.chico{font-size:12px;line-height:16px}
+.corto .mi-ropa .vestir{margin-top:8px;padding:10px 26px;font-size:18px}

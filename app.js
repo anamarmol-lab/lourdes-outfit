@@ -522,6 +522,7 @@
     const color = id === 'portada' ? '#e0dac4' : '#f7f4ea';
     document.documentElement.style.background = document.body.style.background = color;
     const nav = NAV[id];
+    $('#mi-ropa').hidden = true;   // el panel está fuera de la pantalla: se cierra al cambiar de pantalla
     $('#barra').hidden = $('#pasos').hidden = !nav;
     if (!nav) return;
     document.querySelectorAll('#pasos li').forEach(li => {
@@ -669,6 +670,11 @@
     const paso = Number(li.dataset.paso), actual = NAV[pantalla];
     if (actual && paso < actual.paso) mostrar(DESTINO[paso]);
   }));
+  // "Hacer otro look": vuelve a vestirla desde cero en la misma fiesta
+  $('#otro-look').addEventListener('click', () => {
+    delete estado.looks[estado.fiesta]; delete estado.miRopa[estado.fiesta]; estado.puntaje = null;
+    pintar(); mostrar('vestidor');
+  });
   $('#nav-atras').addEventListener('click', () => mostrar(NAV[pantalla].atras));
   $('#nav-inicio').addEventListener('click', () => mostrar('portada'));
   $('#nav-seguir').addEventListener('click', () => NAV[pantalla].seguir[1]());

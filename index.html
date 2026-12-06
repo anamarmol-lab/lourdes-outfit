@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dawning+of+a+New+Day&family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..600,0..100,0..1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612021917">
+<link rel="stylesheet" href="style.css?v=202612061758">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lourdes">
@@ -60,26 +60,6 @@
       <button class="boton-mi-ropa llamativo" id="abrir-mi-ropa" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg>Usar mi ropa</button>
     </div>
 
-    <div class="mi-ropa" id="mi-ropa" hidden>
-      <div class="hoja" role="dialog" aria-labelledby="mi-titulo">
-        <button class="cerrar" id="mi-cerrar" type="button" aria-label="Cerrar">×</button>
-        <h3 id="mi-titulo">Usar mi ropa</h3>
-        <p>Vestí a Lourdes con <b>tus prendas</b>:<br>una inteligencia artificial se las pone.</p>
-        <ol class="mi-pasos">
-          <li>Sacale una foto a cada prenda, estirada y con fondo liso.</li>
-          <li>Subí hasta 3: top, pantalón, zapatos, collar o cartera.</li>
-          <li>Tocá “Vestir a Lourdes” y esperá unos segundos.</li>
-        </ol>
-        <div class="huecos">
-          <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 1"></label><button class="quitar" type="button">quitar</button></div>
-          <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 2"></label><button class="quitar" type="button">quitar</button></div>
-          <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 3"></label><button class="quitar" type="button">quitar</button></div>
-        </div>
-        <p class="chico">Sacá cada prenda sola, sin caras ni personas. Las fotos se envían a un servicio de inteligencia artificial para vestir a Lourdes.</p>
-        <button class="vestir" id="mi-vestir" type="button" disabled>Vestir a Lourdes</button>
-        <p class="chico" id="mi-mensaje" role="status"></p>
-      </div>
-    </div>
   </section>
 
   <section class="pantalla fiesta" id="final">
@@ -87,7 +67,10 @@
     <div class="ticket-cabeza"><img id="ticket-final" alt=""><h2 id="nombre-final"></h2></div>
     <div class="figura grande" id="figura-final"></div>
     <div class="puntaje" id="puntaje" role="status"></div>
-    <button class="boton-guardar" id="guardar" type="button">Guardar imagen</button>
+    <div class="acciones-final">
+      <button class="boton-guardar" id="guardar" type="button">Guardar imagen</button>
+      <button class="boton-guardar principal" id="otro-look" type="button">Hacer otro look</button>
+    </div>
   </section>
 
   <ol class="pasos" id="pasos" aria-label="Pasos del juego" hidden>
@@ -100,6 +83,27 @@
     <button type="button" id="nav-inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10"/></svg>Inicio</button>
     <button type="button" id="nav-seguir" class="seguir"></button>
   </nav>
+
+  <div class="mi-ropa" id="mi-ropa" hidden>
+    <div class="hoja" role="dialog" aria-labelledby="mi-titulo">
+      <button class="cerrar" id="mi-cerrar" type="button" aria-label="Cerrar">×</button>
+      <h3 id="mi-titulo">Usar mi ropa</h3>
+      <p>Vestí a Lourdes con <b>tus prendas</b>:<br>una inteligencia artificial se las pone.</p>
+      <ol class="mi-pasos">
+        <li>Sacale una foto a cada prenda, estirada y con fondo liso.</li>
+        <li>Subí hasta 3: top, pantalón, zapatos, collar o cartera.</li>
+        <li>Tocá “Vestir a Lourdes” y esperá unos segundos.</li>
+      </ol>
+      <div class="huecos">
+        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 1"></label><button class="quitar" type="button">quitar</button></div>
+        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 2"></label><button class="quitar" type="button">quitar</button></div>
+        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 3"></label><button class="quitar" type="button">quitar</button></div>
+      </div>
+      <p class="chico">Sacá cada prenda sola, sin caras ni personas. Las fotos se envían a un servicio de inteligencia artificial para vestir a Lourdes.</p>
+      <button class="vestir" id="mi-vestir" type="button" disabled>Vestir a Lourdes</button>
+      <p class="chico" id="mi-mensaje" role="status"></p>
+    </div>
+  </div>
 
   <div class="ayuda" id="ayuda" hidden>
     <div class="tarjeta" role="dialog" aria-labelledby="ayuda-titulo">
@@ -115,8 +119,8 @@
 
 </div>
 </main>
-<script src="puntaje.js?v=202612021917"></script>
-<script src="app.js?v=202612021917"></script>
-<script src="miropa.js?v=202612021917"></script>
+<script src="puntaje.js?v=202612061758"></script>
+<script src="app.js?v=202612061758"></script>
+<script src="miropa.js?v=202612061758"></script>
 </body>
 </html>
