@@ -249,12 +249,68 @@
       const abre = Math.max(0, y - 575) * .36;
       return x >= 427 - abre && x <= 596 + abre;
     };
+    // Garden y Obelisco tienen la remera metida adentro: al separarlas quedaba un borde mellado en la cintura.
+    // Se corta parejo y se le dibuja el contorno
+    const rematar = (y0, y1) => {
+      for (let y = y0; y < y1; y++) for (let x = 425; x < 605; x++) {
+        const i = (y * W0 + x) * 4;
+        if (px[i+3] > 40 && !esPiel(px, i)) { px[i] = 28; px[i+1] = 20; px[i+2] = 18; px[i+3] = 255; }
+      }
+    };
+    const corte = clave === 'obelisco' ? 566 : CINTURA[clave] - 4;
+    if (clave === 'obelisco' || clave === 'garden') {
+      // arriba del corte va la panza de la base: se repite la fila de la cintura, que no tiene ropa interior
+      for (let y = CINTURA[clave] - 4; y < corte; y++) px.set(baseImg.subarray((546 * W0 + 400) * 4, (546 * W0 + 625) * 4), (y * W0 + 400) * 4);
+      rematar(corte, corte + 2); rematar(CINTURA[clave] - 8, CINTURA[clave] - 6);
+    }
     const top = capaDe(px, piel, (x, y) => sinCabeza(x, y) && (y < (clave === 'pool' ? 500 : CINTURA[clave] - 6) || (mangas && y < 860 && (x < borde(y, 0) || x > borde(y, 1)))));
-    const bottom = capaDe(px, piel, (x, y) => y >= CINTURA[clave] + (clave === 'obelisco' ? 3 : -4) && y < DOBLADILLO[clave] + 6 && enCuerpo(x, y));
-    for (const p of tirasFinas(px, piel)) top.push(p);
+    const bottom = capaDe(px, piel, (x, y) => y >= corte && y < DOBLADILLO[clave] + 6 && enCuerpo(x, y));
+    // junto al ruedo quedaban rectangulitos de piel de otro tono: son manchas de piel que llegan hasta el corte
+    // (las flores claras de la tela no llegan, así que se quedan)
+    const piernas = new Set(bottom.filter((p) => p >= (DOBLADILLO[clave] - 45) * W0 && esPiel(px, p * 4)));
+    const sobran = new Set(), pila = [...piernas].filter((p) => p >= (DOBLADILLO[clave] - 1) * W0);
+    while (pila.length) {
+      const p = pila.pop(); if (sobran.has(p) || !piernas.has(p)) continue;
+      sobran.add(p); pila.push(p - 1, p + 1, p - W0, p + W0);
+    }
+    if (sobran.size) for (let k = bottom.length - 1; k >= 0; k--) if (sobran.has(bottom[k])) bottom.splice(k, 1);
+    const tiras = new Set(tirasFinas(px, piel)), vistas = new Set();
+    for (const inicio of tiras) {
+      if (vistas.has(inicio)) continue;
+      const zona = [inicio]; vistas.add(inicio); let arriba = H0, abajo = 0, color = 0;
+      for (let k = 0; k < zona.length; k++) {
+        const p = zona[k], y = (p / W0) | 0, i = p * 4;
+        arriba = Math.min(arriba, y); abajo = Math.max(abajo, y);
+        if (px[i+1] < px[i] * .6 && px[i] - px[i+2] > 60) color++;
+        for (const q of [p-1, p+1, p-W0, p+W0, p-W0-1, p-W0+1, p+W0-1, p+W0+1]) if (tiras.has(q) && !vistas.has(q)) { vistas.add(q); zona.push(q); }
+      }
+      if (abajo - arriba >= 28 || color > 20) for (const p of zona) top.push(p);   // un bretel es largo; un moño, de color
+    }
+    // donde la remera es un poco más angosta que el cuerpo, asoma el contorno del hombro como una segunda línea
+    const cerca = new Uint8Array(W0 * H0); for (const p of top) cerca[p] = 1;
+    const junto = dilatar(cerca, 7), asoma = [];
+    for (let p = 270 * W0; p < 430 * W0; p++) if (junto[p] && px[p*4+3] < 40 && baseImg[p*4+3] > 0) asoma.push(p);
     const shoes = [];   // del calzado va todo lo que no sea piel: así no se pierden las tiras finas
-    for (let p = CALZADO[clave] * W0; p < W0 * H0; p++) if (px[p*4+3] > 40 && !piel[p]) shoes.push(p);
-    return { clave, px, top, bottom, shoes, enCuerpo };
+    const dePiel = (i) => px[i] > 195 && px[i] - px[i+1] >= 18 && px[i] - px[i+1] <= 68 && px[i+1] - px[i+2] >= 8 && px[i+1] - px[i+2] <= 52 && px[i+2] > 115;
+    const oscuro = (p) => Math.max(px[p*4], px[p*4+1], px[p*4+2]) < 95;
+    // el borde suavizado entre la piel y un contorno es del color de la piel pero más apagado: tampoco es calzado
+    const sombra = (i) => px[i+1] > px[i] * .7 && px[i+1] < px[i] * .87 && px[i+2] > px[i] * .53 && px[i+2] < px[i] * .74;
+    const cuerpo = (p) => px[p*4+3] > 40 && !piel[p] && !dePiel(p * 4) && !oscuro(p) && !sombra(p * 4);
+    const prenda = new Uint8Array(W0 * H0);   // lo que seguro es calzado o media: color, blanco, o una mancha oscura gruesa
+    for (let p = CALZADO[clave] * W0; p < W0 * (H0 - 4); p++) {
+      // un cordón o una tira marrón, naranja o rosa cuenta aunque sea finita: la piel y sus contornos no tienen ese color
+      const i = p * 4;
+      if (px[i+3] > 40 && px[i+1] < px[i] * .68 && Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2]) > 38) { prenda[p] = 1; continue; }
+      const r = oscuro(p) ? 3 : 1, sirve = oscuro(p) ? (q) => px[q*4+3] > 40 && oscuro(q) : cuerpo;
+      if (!sirve(p)) continue;
+      let grueso = true;
+      for (let a = -r; a <= r && grueso; a++) for (let b = -r; b <= r; b++) if (!sirve(p + a * W0 + b)) { grueso = false; break; }
+      if (grueso) prenda[p] = 1;
+    }
+    const juntoA = dilatar(prenda, 4);
+    for (let p = CALZADO[clave] * W0; p < W0 * H0; p++)
+      if (px[p*4+3] > 40 && !piel[p] && (p >= PIE * W0 || (juntoA[p] && !dePiel(p * 4)))) shoes.push(p);
+    return { clave, px, top, bottom, shoes, enCuerpo, asoma };
   }
   // piel clara y sin brillo: los pedazos que no se pudieron emparejar con el tono de la base
   const esPielClara = (d, i) => d[i] > 236 && d[i] - d[i+1] >= 24 && d[i] - d[i+1] <= 60 && d[i+1] - d[i+2] >= 14 && d[i+1] - d[i+2] <= 42 && d[i+2] > 160;
@@ -381,6 +437,101 @@
     return capa;
   }
 
+  /* La forma exacta de cada accesorio sobre el lienzo (medida sobre su dibujo). Lo que quede afuera es ruido de la
+     imagen (contornos del cuerpo corridos, manchitas de piel) y no se dibuja: así no aparecen puntitos sobre la ropa.
+     tira: recorrido de la correa y su medio ancho · asas: líneas gruesas · cuerpo: contornos del bolso o del collar */
+  // un collar se reconoce por su color: así no vienen pegadas las clavículas ni la piel de su dibujo
+  const CAJA = [[[455,255],[568,255],[568,345],[455,345]]];
+  const ORO = (r, g, b) => r - b > 80 && g - b > 50;
+  const CARACOL = (r, g, b) => (Math.min(r, g, b) > 185 && Math.max(r, g, b) - Math.min(r, g, b) < 42) || (r < 145 && r - b > 35 && g < r * .66);   // caracol o cordón
+  const FORMA = {
+    cartera_cuero: { medio:6, tira:[[440,284],[450,310],[459,330],[468,350],[491,400],[500,420],[546,520],[554,540],[566,560],[574,580],[582,598]],
+      cuerpo:[[[573,598],[586,593],[642,590],[648,600],[652,680],[644,687],[580,689],[573,680]], [[628,570],[633,570],[642,592],[635,594]]] },
+    cartera_paja: { medio:5.5, tira:[[422,284],[433,310],[441,330],[449,350],[471,400],[479,420],[526,520],[537,540],[545,560],[554,580],[569,612]],
+      ovalo:[604,657,55,61] },
+    cartera_marina: { medio:6.5, tira:[[424,284],[435,310],[443,330],[451,350],[470,400],[478,420],[519,520],[526,540],[534,560],[541,580],[555,620]],
+      cuerpo:[[[548,623],[560,618],[630,616],[638,630],[642,702],[630,710],[560,712],[549,702]]] },
+    cartera_negra: { medio:5, tira:[[427,284],[436,310],[444,330],[453,350],[474,400],[484,420],[534,520],[544,540],[553,560],[563,580],[578,614]],
+      cuerpo:[[[570,625],[585,618],[645,616],[652,625],[662,700],[650,706],[585,710],[575,702]], [[608,595],[616,595],[630,618],[620,620]]] },
+    bolso_playa: { medio:7.5, tira:[[429,284],[440,310],[450,330],[458,350],[479,400],[488,420],[525,507],[545,560],[562,610]],
+      asas:[[[573,607],[573,573],[577,552],[587,543],[598,541],[612,547],[623,563],[631,585],[632,602]], [[584,607],[583,577],[585,557],[592,548],[602,549],[612,560],[618,578],[621,602]]],
+      cuerpo:[[[527,619],[557,610],[617,600],[668,596],[671,603],[673,693],[671,727],[660,738],[617,747],[580,745],[565,733],[553,703],[540,657]]] },
+    collar_dorado: { cuerpo:CAJA, color:ORO, margen:1 }, collar_caracoles: { cuerpo:CAJA, color:CARACOL, margen:2 }
+  };
+  const aLinea = (x, y, linea) => {   // distancia de un punto a una línea quebrada
+    let menor = Infinity;
+    for (let k = 1; k < linea.length; k++) {
+      const [ax, ay] = linea[k-1], [bx, by] = linea[k], dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+      menor = Math.min(menor, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+    }
+    return menor;
+  };
+  const adentro = (x, y, c) => {   // adentro del contorno, o pegado a su borde
+    let dentro = false;
+    for (let a = 0, b = c.length - 1; a < c.length; b = a++)
+      if ((c[a][1] > y) !== (c[b][1] > y) && x < (c[b][0] - c[a][0]) * (y - c[a][1]) / (c[b][1] - c[a][1]) + c[a][0]) dentro = !dentro;
+    return dentro || aLinea(x, y, [...c, c[0]]) <= 3;
+  };
+  function darForma(capa, px, forma) {
+    if (!forma) return capa;
+    const marcado = new Uint8Array(W0 * H0); for (const p of capa) marcado[p] = 1;
+    const casi = (i, c) => Math.abs(px[i] - c[0]) < 14 && Math.abs(px[i+1] - c[1]) < 14 && Math.abs(px[i+2] - c[2]) < 14;
+    const fondo = (i) => casi(i, PIEL) || casi(i, [251, 213, 184]) || (px[i] > 215 && px[i+1] > 195 && px[i+2] > 180);
+    let suyo = null;
+    if (forma.color) {
+      const nucleo = new Uint8Array(W0 * H0);
+      for (let p = 255 * W0; p < 345 * W0; p++) if (marcado[p] && forma.color(px[p*4], px[p*4+1], px[p*4+2])) nucleo[p] = 1;
+      suyo = dilatar(nucleo, forma.margen);
+    }
+    const salida = [];
+    for (let y = 240; y <= 830; y++) for (let x = 385; x <= 715; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if (px[i+3] <= 100) continue;
+      const bolso = (forma.cuerpo && forma.cuerpo.some((c) => adentro(x, y, c))) ||
+        (forma.ovalo && ((x - forma.ovalo[0]) / forma.ovalo[2]) ** 2 + ((y - forma.ovalo[1]) / forma.ovalo[3]) ** 2 <= 1) ||
+        (forma.asas && forma.asas.some((a) => aLinea(x, y, a) <= 6));
+      if (bolso) { if (marcado[p] && (!suyo || suyo[p])) salida.push(p); continue; }
+      if (!forma.tira || y < forma.tira[0][1] - 3) continue;
+      const d = aLinea(x, y, forma.tira);
+      if (d > forma.medio + .5) continue;
+      const borde = d > forma.medio - 2;
+      // donde la correa cruza un contorno del cuerpo queda una rayita atravesada: se nota porque es mucho más
+      // oscura que lo que hay un poco más arriba y más abajo siguiendo la correa
+      if (borde) {
+        let k = 1; while (k < forma.tira.length - 1 && forma.tira[k][1] < y) k++;
+        const [ax, ay] = forma.tira[k-1], [bx, by] = forma.tira[k], largo = Math.hypot(bx - ax, by - ay);
+        const cerca = [-8, -5, 5, 8].map((n) => (Math.round(y + (by - ay) / largo * n) * W0 + Math.round(x + (bx - ax) / largo * n)) * 4)
+          .sort((m, n) => (px[m] + px[m+1] + px[m+2]) - (px[n] + px[n+1] + px[n+2]));
+        const medio = cerca[2];
+        if (px[medio] + px[medio+1] + px[medio+2] - px[i] - px[i+1] - px[i+2] > 60) {
+          // si arriba y abajo hay piel o blanco, no es la correa: en el borde la rayita se descarta
+          if (!fondo(medio)) px.copyWithin(i, medio, medio + 4); else if (borde) continue;
+        }
+      }
+      const palido = (j) => { const min = Math.min(px[j], px[j+1], px[j+2]); return min > 185 && Math.max(px[j], px[j+1], px[j+2]) - min < 45; };
+      if (palido(i)) {
+        let k = 1; while (k < forma.tira.length - 1 && forma.tira[k][1] < y) k++;
+        const [ax, ay] = forma.tira[k-1], [bx, by] = forma.tira[k], largo = Math.hypot(bx - ax, by - ay);
+        const otro = [-5, 5, -9, 9, -13, 13].map((n) => (Math.round(y + (by - ay) / largo * n) * W0 + Math.round(x + (bx - ax) / largo * n)) * 4)
+          .find((j) => px[j+3] > 100 && !palido(j) && !fondo(j));
+        if (otro === undefined) continue;
+        px.copyWithin(i, otro, otro + 4);
+      }
+      // el centro de la correa va entero (así no queda cortada); el borde, sin la piel ni el blanco que se le pegan
+      if (!borde || (marcado[p] && px[i+3] > 100 && !casi(i, PIEL) && !casi(i, [251, 213, 184]) && !(px[i] > 232 && px[i+1] > 232 && px[i+2] > 232))) salida.push(p);
+    }
+    if (!forma.tira) return salida;
+    // el filito blanco del top y del short que quedó pegado al borde (sobre ropa oscura se ve como puntitos)
+    const queda = new Set(salida), blanco = (p) => { const i = p * 4, min = Math.min(px[i], px[i+1], px[i+2]); return min > 125 && Math.max(px[i], px[i+1], px[i+2]) - min < 42; };
+    const pila = salida.filter((p) => blanco(p) && [p-1, p+1, p-W0, p+W0].some((q) => !queda.has(q)));
+    while (pila.length) {
+      const p = pila.pop(); if (!queda.has(p) || !blanco(p)) continue;
+      queda.delete(p); pila.push(p - 1, p + 1, p - W0, p + W0);
+    }
+    return [...queda];
+  }
+
   // corrimiento de cada pierna para que el pie del calzado empalme justo con la de la base
   function centro(px, y, x0, x1) {
     let suma = 0, n = 0;
@@ -426,7 +577,7 @@
       const px0 = pixeles(alinear(await recortar(url)));
       sacarHalo(px0); const px = alinearFino(px0);          // con los colores originales, que es lo que se dibuja
       const plano = new Uint8ClampedArray(px); aplanarParaComparar(plano);   // con la piel pareja, para comparar con la base
-      lista.bag.push({ px, capa: capaNueva(plano, px) });
+      lista.bag.push({ px, capa: darForma(capaNueva(plano, px), px, FORMA[nombre]) });
     }
     pintar();
   })();
@@ -599,6 +750,7 @@
     if (S) ponerCalzado(d, S);
     if (B) for (const p of B.bottom) copiar(B.px, p);
     if (T) for (const p of T.top) copiar(T.px, p);
+    if (T && T.asoma) for (const p of T.asoma) d[p*4+3] = 0;
     if (l.bag) for (const p of lista.bag[l.bag - 1].capa) copiar(lista.bag[l.bag - 1].px, p);
     // borra las motas blancas que quedan pegadas al fondo.
     // Con una prenda subida puesta, se protegen la prenda y la ropa interior: si no, una prenda blanca desaparecería
