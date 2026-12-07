@@ -1,16 +1,23 @@
-/* "Usar mi ropa": la persona sube hasta 3 fotos de prendas y una IA viste a Lourdes. */
+/* "Usar mi ropa": la persona sube UNA prenda, la IA reconoce qué es, viste a Lourdes
+   y la prenda queda en las flechas para combinarla con el resto. */
 (() => {
   'use strict';
   // Dirección del mini servidor (la carpeta servidor/ explica cómo crearlo). Vacía = todavía no conectado.
   const SERVIDOR = 'https://lourdes-ropa.amarmol.workers.dev';
   const POR_DIA = 5;
+  const NOMBRE = { top:'top', dress:'vestido', bottom:'pantalón', shoes:'zapatos', bag:'accesorio' };
+  const AVISO = {
+    top: '¡Es un top! Quedó en las flechas de arriba.', dress: '¡Es un vestido! Quedó en las flechas de arriba.',
+    bottom: '¡Es un pantalón! Quedó en las flechas de abajo.', shoes: '¡Son zapatos! Quedaron en las flechas de los pies.',
+    bag: '¡Es un accesorio! Quedó en sus flechas.'
+  };
 
   const L = window.Lourdes, W = 1024, H = 1536;
   const $ = (s) => document.querySelector(s);
-  const fotos = [null, null, null];
-  let generando = false;
+  let foto = null, generando = false;
+  const prendas = new Map();   // id -> { id, tipo, foto, dibujo }
 
-  /* ---------- retoque del resultado ---------- */
+  /* ---------- retoque del dibujo de la IA ---------- */
   const lum = (d, i) => (d[i] * 3 + d[i+1] * 6 + d[i+2]) / 10;
   const cerca = (d, i, c, t) => Math.abs(d[i] - c[0]) < t && Math.abs(d[i+1] - c[1]) < t && Math.abs(d[i+2] - c[2]) < t;
   // piel: se distingue del beige porque el rojo le gana al verde por bastante más
@@ -46,14 +53,14 @@
     return top && top.split(',').map(x => x * 8 + 4);
   }
 
-  // hasta qué fila llega la ropa en cada columna
-  function largoDeRopa(d) {
+  // hasta qué fila llega la ropa en cada columna ("ancha": polleras y pantalones que se abren más que las piernas)
+  function largoDeRopa(d, ancha) {
     const tela = new Uint8Array(W * H);
     // cuenta como tela todo lo que no es fondo ni piel; las manchas chicas (sombras de la piel) no valen
     for (let p = 0; p < W * H; p++) if (d[p*4+3] > 20 && !esPiel(d, p * 4)) tela[p] = 1;
     // solo quedan las zonas grandes: se achica cada mancha 2 px y se descartan las de menos de 1500 px
-    const nucleo = new Uint8Array(W * H);
-    for (let y = 780; y < H - 3; y++) for (let x = 300; x < 724; x++) {
+    const nucleo = new Uint8Array(W * H), x0 = ancha ? 260 : 300, x1 = ancha ? 764 : 724;
+    for (let y = 780; y < H - 3; y++) for (let x = x0; x < x1; x++) {
       let todo = 1;
       for (let oy = -2; oy <= 2 && todo; oy++) for (let ox = -2; ox <= 2; ox++) if (!tela[(y + oy) * W + x + ox]) { todo = 0; break; }
       nucleo[y * W + x] = todo;
@@ -67,7 +74,8 @@
       if (zona.length >= (i > 1300 * W ? 300 : 1500)) for (const p of zona) tela[p] = 1;
     }
     const largo = new Int32Array(W);
-    for (let x = 330; x <= 694; x++) for (let y = H - 4; y >= (x < 366 || x > 657 ? 1300 : 780); y--) if (tela[y * W + x]) { largo[x] = y + 2; break; }
+    for (let x = x0 + 2; x <= x1 - 3; x++)
+      for (let y = H - 4; y >= (!ancha && (x < 366 || x > 657) ? 1300 : 780); y--) if (tela[y * W + x]) { largo[x] = y + 2; break; }
     return largo;
   }
 
@@ -85,22 +93,33 @@
     }
   }
 
-  async function retocar(url) {
+  const lienzoCon = (d) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    cv.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d, W, H), 0, 0);
+    return cv;
+  };
+
+  async function retocar(url, tipo) {
     const base = L.base();
-    const gen = L.alinear(await L.recortar(url)).getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const alineada = L.alinear(await L.recortar(url, true));
+    const gen = alineada.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
     const d = afinar(gen);
     const piel = pielDe(d), pielBase = [0, 1, 2].map(k => base[(1050 * W + 440) * 4 + k]);
     if (piel) for (let i = 0; i < d.length; i += 4)
       if (d[i+3] > 20 && cerca(d, i, piel, 16) && esPiel(d, i)) for (let k = 0; k < 3; k++) d[i+k] = pielBase[k];
+    // de los zapatos solo se usa la parte de los pies, y de un accesorio solo el accesorio:
+    // no hace falta tocar nada más (y las tiras finas no se pierden)
+    if (tipo === 'shoes' || tipo === 'bag') return lienzoCon(d);
 
-    const ropa = largoDeRopa(d);
+    const ancha = tipo === 'bottom' || tipo === 'dress';
+    const ropa = largoDeRopa(d, ancha);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
       // cara y pañuelo originales
       let original = y < 236 || (y < 245 && x < 462) || (y < 268 && x < 425);
       // piernas y pies originales por debajo de la ropa
       if (!original) {
-        if (x >= 366 && x <= 657 || (y > 1300 && x >= 330 && x <= 694 && ropa[x])) {
+        if (x >= 366 && x <= 657 || (ancha && ropa[x]) || (y > 1300 && x >= 330 && x <= 694 && ropa[x])) {
           let fin = 780;
           for (let k = -3; k <= 3; k++) fin = Math.max(fin, ropa[x + k] || 0);
           original = y > fin + 5;
@@ -118,9 +137,7 @@
         for (let k = 0; k < 3; k++) d[i+k] = d[i+k] * (1 - t) + cuello[k] * t;
       }
     }
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    cv.getContext('2d').putImageData(new ImageData(d, W, H), 0, 0);
-    return cv;
+    return lienzoCon(d);
   }
 
   /* ---------- fotos ---------- */
@@ -138,6 +155,41 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
+  /* ---------- las prendas quedan guardadas en este teléfono o compu ---------- */
+  function guardado(modo, accion) {
+    return new Promise((ok, mal) => {
+      const abrir = indexedDB.open('lourdes', 1);
+      abrir.onupgradeneeded = () => abrir.result.createObjectStore('prendas', { keyPath: 'id' });
+      abrir.onerror = () => mal(abrir.error);
+      abrir.onsuccess = () => {
+        const t = abrir.result.transaction('prendas', modo), pedido = accion(t.objectStore('prendas'));
+        t.oncomplete = () => { abrir.result.close(); ok(pedido.result); };
+        t.onerror = t.onabort = () => { abrir.result.close(); mal(t.error); };
+      };
+    });
+  }
+  async function abrirImagen(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      cv.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0, W, H);
+      return cv;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const cargadas = (async () => {
+    try {
+      await L.listo;
+      const todas = await guardado('readonly', (s) => s.getAll());
+      for (const p of todas) {   // vienen ordenadas por id: de la más vieja a la más nueva
+        const item = await L.crear(p.tipo, await abrirImagen(p.dibujo));
+        if (!item) continue;
+        L.agregar(p.id, item); prendas.set(p.id, p);
+      }
+      listar();
+    } catch (e) { /* sin almacenamiento: las prendas duran mientras la página esté abierta */ }
+  })();
+
   /* ---------- cupo y persona ---------- */
   const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const anotar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
@@ -151,65 +203,108 @@
     const [dia, n] = (leer('lourdes-cupo') || '').split(':');
     return dia === hoy() ? Number(n) : POR_DIA;
   }
+  const cuantas = () => `Te quedan ${quedan()} de ${POR_DIA} prendas por hoy.`;
 
   /* ---------- panel ---------- */
-  const panel = $('#mi-ropa'), mensaje = $('#mi-mensaje'), vestir = $('#mi-vestir');
+  const panel = $('#mi-ropa'), mensaje = $('#mi-mensaje'), vestir = $('#mi-vestir'), input = $('#mi-foto'), hueco = input.parentElement;
+  const quitar = $('#mi-quitar'), pregunta = $('#mi-pregunta');
   function refrescar(texto) {
-    mensaje.textContent = texto || `Te quedan ${quedan()} de ${POR_DIA} looks por hoy.`;
-    vestir.disabled = generando || !fotos.some(Boolean) || quedan() < 1;
+    mensaje.textContent = texto || cuantas();
+    vestir.disabled = generando || !foto || quedan() < 1;
+  }
+  function ponerFoto(blob) {
+    foto = blob;
+    if (hueco.dataset.url) URL.revokeObjectURL(hueco.dataset.url);
+    hueco.dataset.url = blob ? URL.createObjectURL(blob) : '';
+    hueco.style.backgroundImage = blob ? `url(${hueco.dataset.url})` : '';
+    hueco.classList.toggle('con-foto', !!blob);
+    pregunta.hidden = true;
   }
   $('#abrir-mi-ropa').addEventListener('click', () => { panel.hidden = false; refrescar(); });
   $('#mi-cerrar').addEventListener('click', () => { panel.hidden = true; });
-
-  panel.querySelectorAll('input[type=file]').forEach((input, n) => {
-    input.addEventListener('change', async () => {
-      const archivo = input.files[0], hueco = input.parentElement;
-      if (!archivo) return;
-      try {
-        fotos[n] = await achicar(archivo);
-        hueco.style.backgroundImage = `url(${URL.createObjectURL(fotos[n])})`;
-        hueco.classList.add('con-foto'); refrescar();
-      } catch (e) { refrescar('No pude abrir esa foto. Probá con otra.'); }
-      input.value = '';
-    });
+  input.addEventListener('change', async () => {
+    const archivo = input.files[0];
+    if (!archivo) return;
+    try { ponerFoto(await achicar(archivo)); refrescar(); }
+    catch (e) { refrescar('No pude abrir esa foto. Probá con otra.'); }
+    input.value = '';
   });
-  panel.querySelectorAll('.quitar').forEach((b, n) => b.addEventListener('click', () => {
-    fotos[n] = null; const hueco = b.previousElementSibling; hueco.style.backgroundImage = ''; hueco.classList.remove('con-foto'); refrescar();
-  }));
+  quitar.addEventListener('click', () => { ponerFoto(null); refrescar(); });
+
+  // "Tus prendas": lo que ya subió, para ponérselo de nuevo o borrarlo
+  function listar() {
+    const caja = $('#mis-prendas'), fila = caja.querySelector('div');
+    fila.querySelectorAll('img').forEach((im) => URL.revokeObjectURL(im.src));
+    fila.innerHTML = '';
+    for (const p of [...prendas.values()].reverse()) {
+      const celda = document.createElement('div'); celda.className = 'prenda';
+      const poner = document.createElement('button'); poner.type = 'button'; poner.className = 'ver';
+      poner.setAttribute('aria-label', 'Ponerle este ' + NOMBRE[p.tipo]);
+      const im = document.createElement('img'); im.alt = ''; im.src = URL.createObjectURL(p.foto);
+      const nombre = document.createElement('span'); nombre.textContent = NOMBRE[p.tipo];
+      poner.append(im, nombre);
+      poner.addEventListener('click', () => { L.ponerse(p.id); panel.hidden = true; });
+      const borrar = document.createElement('button'); borrar.type = 'button'; borrar.className = 'borrar'; borrar.textContent = '×';
+      borrar.setAttribute('aria-label', 'Borrar este ' + NOMBRE[p.tipo]);
+      borrar.addEventListener('click', () => {
+        if (generando) return;
+        L.sacar(p.id); prendas.delete(p.id); listar();
+        guardado('readwrite', (s) => s.delete(p.id)).catch(() => {});
+      });
+      celda.append(poner, borrar); fila.append(celda);
+    }
+    caja.hidden = !prendas.size;
+  }
 
   const otra = $('#otra-vez');
-  // genera el look con las fotos elegidas; "decir" muestra los mensajes donde corresponda
-  async function generar(decir) {
+  // sube una foto y suma la prenda. "reemplaza": id de la prenda que se vuelve a dibujar ("Probar de nuevo")
+  async function generar(foto, { tipo, reemplaza, decir }) {
     if (generando) return;
     if (!SERVIDOR) { decir('Todavía falta conectar el servidor.'); return; }
-    const fiesta = L.fiesta();
-    generando = true; panel.classList.add('esperando'); refrescar('Vistiendo a Lourdes… puede tardar un ratito.');
+    generando = true; panel.classList.add('esperando'); pregunta.hidden = true;
+    refrescar('Mirando tu prenda y vistiendo a Lourdes…');
     otra.disabled = true; otra.textContent = 'Vistiendo…';
     try {
       const datos = new FormData();
       datos.append('persona', persona());
-      fotos.filter(Boolean).forEach((f, i) => datos.append('foto' + (i + 1), f, `foto${i + 1}.jpg`));
-      await L.listo;
+      datos.append('modo', 'una');
+      if (tipo) datos.append('tipo', tipo);
+      datos.append('foto1', foto, 'foto1.jpg');
+      await cargadas;
       const resp = await fetch(SERVIDOR, { method: 'POST', body: datos });
       const r = await resp.json().catch(() => ({}));
+      if (r.preguntar) {   // la IA no la reconoció: la persona dice qué es
+        panel.hidden = false; pregunta.hidden = false;
+        refrescar('No me doy cuenta de qué es. Tocá una opción.');
+        return;
+      }
       if (!resp.ok || !r.imagen) throw new Error(r.error || 'Algo salió mal. Probá de nuevo.');
-      const tipo = r.imagen.startsWith('/9j/') ? 'jpeg' : 'png';
-      L.mostrarMiRopa(fiesta, await retocar(`data:image/${tipo};base64,${r.imagen}`));
       anotar('lourdes-cupo', `${hoy()}:${typeof r.quedan === 'number' ? r.quedan : Math.max(0, quedan() - 1)}`);
-      panel.hidden = true; refrescar();
-      L.avisar(quedan() ? `Te quedan ${quedan()} de ${POR_DIA} looks por hoy.` : 'Ese fue tu último look de hoy.');
+      if (!NOMBRE[r.tipo]) throw new Error('El servidor todavía no sabe sumar una prenda sola.');
+      const formato = r.imagen.startsWith('/9j/') ? 'jpeg' : 'png';
+      const dibujo = await retocar(`data:image/${formato};base64,${r.imagen}`, r.tipo);
+      const item = await L.crear(r.tipo, dibujo);
+      if (!item) throw new Error('La IA no la dibujó bien. Probá con otra foto.');
+      const prenda = { id: Date.now(), tipo: r.tipo, foto, dibujo: await new Promise(res => dibujo.toBlob(res, 'image/png')) };
+      if (reemplaza) { L.sacar(reemplaza); prendas.delete(reemplaza); guardado('readwrite', (s) => s.delete(reemplaza)).catch(() => {}); }
+      prendas.set(prenda.id, prenda); L.agregar(prenda.id, item); L.ponerse(prenda.id); listar();
+      guardado('readwrite', (s) => s.put(prenda)).catch(() => {});
+      ponerFoto(null); panel.hidden = true; refrescar();
+      L.avisar(AVISO[r.tipo]);
     } catch (e) {
       decir(e.message === 'Failed to fetch' ? 'No hay conexión con el servidor.' : e.message);
     } finally {
-      generando = false; panel.classList.remove('esperando'); vestir.disabled = !fotos.some(Boolean) || quedan() < 1;
+      generando = false; panel.classList.remove('esperando'); vestir.disabled = !foto || quedan() < 1;
       otra.disabled = false; otra.textContent = 'Probar de nuevo';
     }
   }
-  vestir.addEventListener('click', () => generar(refrescar));
-  // mismo look, otro intento: la IA no sale siempre igual
+  vestir.addEventListener('click', () => generar(foto, { decir: refrescar }));
+  pregunta.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => generar(foto, { tipo: b.dataset.tipo, decir: refrescar })));
+  // misma prenda, otro intento: la IA no dibuja siempre igual
   otra.addEventListener('click', () => {
-    if (quedan() < 1) { L.avisar('Ya usaste tus looks de hoy. Volvé mañana.'); return; }
-    if (!fotos.some(Boolean)) { panel.hidden = false; refrescar(); return; }
-    generar((texto) => L.avisar(texto));
+    if (quedan() < 1) { L.avisar('Ya usaste tus prendas de hoy. Volvé mañana.'); return; }
+    const prenda = prendas.get(L.puestas()[0]);
+    if (!prenda) return;
+    generar(prenda.foto, { tipo: prenda.tipo, reemplaza: prenda.id, decir: (texto) => L.avisar(texto) });
   });
 })();

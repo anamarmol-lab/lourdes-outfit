@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dawning+of+a+New+Day&family=Fraunces:opsz,wght,SOFT,WONK@9..144,300..600,0..100,0..1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612061758">
+<link rel="stylesheet" href="style.css">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lourdes">
@@ -88,20 +88,26 @@
     <div class="hoja" role="dialog" aria-labelledby="mi-titulo">
       <button class="cerrar" id="mi-cerrar" type="button" aria-label="Cerrar">×</button>
       <h3 id="mi-titulo">Usar mi ropa</h3>
-      <p>Vestí a Lourdes con <b>tus prendas</b>:<br>una inteligencia artificial se las pone.</p>
+      <p>Subí <b>una prenda tuya</b>:<br>una IA ve qué es y se la pone.</p>
       <ol class="mi-pasos">
-        <li>Sacale una foto a cada prenda, estirada y con fondo liso.</li>
-        <li>Subí hasta 3: top, pantalón, zapatos, collar o cartera.</li>
-        <li>Tocá “Vestir a Lourdes” y esperá unos segundos.</li>
+        <li>Sacale una foto a la prenda sola, estirada y con fondo liso.</li>
+        <li>Puede ser top, pantalón, zapatos, collar o cartera.</li>
+        <li>Queda en las flechas para combinarla con las de Lourdes.</li>
       </ol>
       <div class="huecos">
-        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 1"></label><button class="quitar" type="button">quitar</button></div>
-        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 2"></label><button class="quitar" type="button">quitar</button></div>
-        <div class="celda"><label class="hueco">+<input type="file" accept="image/*" aria-label="Foto 3"></label><button class="quitar" type="button">quitar</button></div>
+        <div class="celda"><label class="hueco">+<input type="file" id="mi-foto" accept="image/*" aria-label="Foto de tu prenda"></label><button class="quitar" id="mi-quitar" type="button">quitar</button></div>
       </div>
-      <p class="chico">Sacá cada prenda sola, sin caras ni personas. Las fotos se envían a un servicio de inteligencia artificial para vestir a Lourdes.</p>
+      <p class="chico">Sin caras ni personas. La foto se envía a un servicio de inteligencia artificial.</p>
+      <div class="pregunta" id="mi-pregunta" hidden>
+        <button type="button" data-tipo="top">Top</button>
+        <button type="button" data-tipo="bottom">Pantalón o pollera</button>
+        <button type="button" data-tipo="dress">Vestido</button>
+        <button type="button" data-tipo="shoes">Zapatos</button>
+        <button type="button" data-tipo="bag">Accesorio</button>
+      </div>
       <button class="vestir" id="mi-vestir" type="button" disabled>Vestir a Lourdes</button>
       <p class="chico" id="mi-mensaje" role="status"></p>
+      <div class="mis-prendas" id="mis-prendas" hidden><b>Tus prendas</b><div></div></div>
     </div>
   </div>
 
@@ -110,7 +116,7 @@
       <h3 id="ayuda-titulo">Cómo jugar</h3>
       <ol>
         <li><b>Elegí una fiesta</b>Tocá una de las entradas.</li>
-        <li><b>Vestí a Lourdes</b>Con las flechas cambiás top, pantalón y zapatos.<br>O tocá “Usar mi ropa” y subí fotos de tus prendas.</li>
+        <li><b>Vestí a Lourdes</b>Con las flechas cambiás top, pantalón y zapatos.<br>O tocá “Usar mi ropa”, sumá una prenda tuya y combinala.</li>
         <li><b>Tocá “¡Listo!”</b>Recibís un puntaje por el look que armaste.</li>
       </ol>
       <button type="button" id="cerrar-ayuda">¡Entendido!</button>
@@ -119,8 +125,8 @@
 
 </div>
 </main>
-<script src="puntaje.js?v=202612061758"></script>
-<script src="app.js?v=202612061758"></script>
-<script src="miropa.js?v=202612061758"></script>
+<script src="puntaje.js"></script>
+<script src="app.js"></script>
+<script src="miropa.js"></script>
 </body>
 </html>

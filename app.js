@@ -38,7 +38,7 @@
     const [y0, ...a] = BORDE[k-1], [y1, ...b] = BORDE[k], t = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
     return Math.round(a[lado] + (b[lado] - a[lado]) * t);
   };
-  const estado = { fiesta:'praia', looks:{}, miRopa:{} };
+  const estado = { fiesta:'praia', looks:{} };
   const look = () => estado.looks[estado.fiesta] || (estado.looks[estado.fiesta] = { top:0, bag:0, bottom:0, shoes:0 });
 
   const W0 = 1024, H0 = 1536; // lienzo de la imagen base
@@ -113,8 +113,9 @@
   const sueltos = { top:{}, bottom:{} };   // recortes propios (img/recortes/), opcionales
   let baseImg = null, cajaBase = null;
 
-  // borra el blanco que quedó encerrado entre los brazos y el cuerpo
-  function vaciarHuecos(ctx) {
+  // borra el blanco que quedó encerrado entre los brazos y el cuerpo.
+  // "soloFondo" (prendas subidas): solo si ahí la base no tiene cuerpo, para no comerse una prenda blanca
+  function vaciarHuecos(ctx, soloFondo) {
     const img = ctx.getImageData(0, 0, W0, H0), px = img.data;
     const blanco = (p) => px[p*4+3] > 20 && px[p*4] >= 249 && px[p*4+1] >= 249 && px[p*4+2] >= 249;
     const visto = new Uint8Array(W0 * H0);
@@ -126,18 +127,19 @@
         for (const q of [p-1, p+1, p-W0, p+W0]) if (q >= 0 && q < W0*H0 && !visto[q] && blanco(q)) { visto[q] = 1; zona.push(q); }
       }
       const cx = sx / zona.length, cy = sy / zona.length;
+      if (soloFondo && zona.filter((p) => baseImg[p*4+3] < 20).length < zona.length * .5) continue;
       if (zona.length > 60 && (cx < 440 || cx > 585) && cy > 430 && cy < 880) for (const p of zona) px[p*4+3] = 0;
     }
     ctx.putImageData(img, 0, 0);
   }
 
   // saca el fondo y devuelve la imagen en un lienzo, con la caja que ocupa la figura
-  async function recortar(url) {
+  async function recortar(url, soloFondo) {
     const im = await loadImg(url);
     const cv = el('canvas'); cv.width = W0; cv.height = H0;
     const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0, W0, H0);
     const caja = removeBackground(ctx, W0, H0);
-    vaciarHuecos(ctx);
+    vaciarHuecos(ctx, soloFondo);
     // centro de la cabeza, para alinear
     const alto = Math.round(caja.h * .1), d = ctx.getImageData(0, caja.y, W0, alto).data;
     let suma = 0, n = 0;
@@ -429,12 +431,154 @@
     pintar();
   })();
 
+  /* ---------- prendas subidas por la persona ---------- */
+  // cada una es un dibujo de Lourdes con esa sola prenda puesta; la capa es lo que la base no tiene
+  const FLECHA = { top:'top', dress:'top', bottom:'bottom', shoes:'shoes', bag:'bag' };   // un vestido va con los tops
+  const ZONA = { top:[250,1250], dress:[250,1430], bottom:[470,1430], shoes:[1150,H0] };
+  function capaPropia(px, piel, tipo) {
+    const [y0, y1] = ZONA[tipo], desde = Math.max(y0, 4), hasta = Math.min(y1, H0 - 4);
+    // "nuevo": en la base no hay nada parecido ahí cerca (así no cuentan las líneas del cuerpo corridas un pelito)
+    const nuevo = new Uint8Array(W0 * H0);
+    for (let y = desde; y < hasta; y++) for (let x = 4; x < W0 - 4; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if (px[i+3] < 100 || piel[p]) continue;
+      let parecido = false;
+      for (let a = -3; a <= 3 && !parecido; a++) for (let b = -3; b <= 3; b++) {
+        const j = (p + a * W0 + b) * 4;
+        if (baseImg[j+3] > 100 && Math.abs(px[i] - baseImg[j]) + Math.abs(px[i+1] - baseImg[j+1]) + Math.abs(px[i+2] - baseImg[j+2]) < 70) { parecido = true; break; }
+      }
+      if (!parecido) nuevo[p] = 1;
+    }
+    // solo las manchas con cuerpo
+    const nucleo = new Uint8Array(W0 * H0), visto = new Uint8Array(W0 * H0);
+    const lleno = (p) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!nuevo[p + a * W0 + b]) return false; return true; };
+    for (let p = desde * W0; p < hasta * W0; p++) {
+      if (visto[p] || !nuevo[p] || !lleno(p)) continue;
+      const zona = [p]; visto[p] = 1;
+      for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0])
+        if (!visto[q] && nuevo[q] && lleno(q)) { visto[q] = 1; zona.push(q); }
+      if (zona.length >= (tipo === 'shoes' ? 60 : 500)) for (const q of zona) nucleo[q] = 1;
+    }
+    const cerca = dilatar(nucleo, 5);
+    // donde estaba la ropa interior que la prenda reemplaza, va todo lo que no sea piel (aunque la prenda sea blanca)
+    const reemplaza = tipo === 'top' ? [interior.top] : tipo === 'bottom' ? [interior.bottom] : tipo === 'dress' ? [interior.top, interior.bottom] : [];
+    // la ropa interior blanca que la IA dejó puesta (el short debajo de un top, o al revés) no es parte de la prenda:
+    // si no se saca, aparece pintada encima de lo que la persona combine
+    const otra = tipo === 'top' ? interior.bottom : tipo === 'bottom' ? interior.top : null;
+    let resto = null;
+    if (otra) {
+      const blanco = (p) => px[p*4+3] > 40 && px[p*4] > 225 && px[p*4+1] > 225 && px[p*4+2] > 225;
+      const mirado = new Uint8Array(W0 * H0), sobra = new Uint8Array(W0 * H0);
+      for (let p = 250 * W0; p < W0 * (H0 - 4); p++) {
+        if (mirado[p] || !blanco(p)) continue;
+        const zona = [p]; mirado[p] = 1; let dentro = 0;
+        for (let k = 0; k < zona.length; k++) {
+          if (otra[zona[k]]) dentro++;
+          for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0]) if (q >= 0 && q < W0 * H0 && !mirado[q] && blanco(q)) { mirado[q] = 1; zona.push(q); }
+        }
+        if (dentro > zona.length * .5) for (const q of zona) sobra[q] = 1;
+      }
+      resto = dilatar(sobra, 5);
+    }
+    // junto a esa ropa interior se descartan el blanco y las líneas oscuras, pero no los colores de la prenda
+    const neutro = (p) => { const i = p * 4; return Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2]) < 40; };
+    const capa = [];
+    for (let p = desde * W0; p < hasta * W0; p++)
+      if (px[p*4+3] > 40 && !piel[p] && (cerca[p] || reemplaza.some((m) => m[p])) && !(resto && resto[p] && neutro(p))) capa.push(p);
+    return { capa, nuevos: nucleo.reduce((a, v) => a + v, 0) };
+  }
+  // cartera o collar subidos: la IA redibuja el cuerpo un poco corrido y con la línea más gruesa, así que
+  // "nuevo" se mide con más tolerancia y solo quedan las manchas grandes (la cartera, o el collar si es lo único)
+  function capaBolso(px, piel) {
+    const nuevo = new Uint8Array(W0 * H0);
+    for (let y = 240; y < 900; y++) for (let x = 300; x < 760; x++) {
+      const p = y * W0 + x, i = p * 4;
+      if (px[i+3] < 100 || piel[p] || esPiel(px, i)) continue;
+      // un color oscuro y marcado (marrón, rojo, azul) no existe en el cuerpo: es del accesorio aunque pase cerca de un contorno
+      const propio = px[i] < 175 && Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2]) > 45;
+      let parecido = false;
+      for (let a = -6; a <= 6 && !parecido && !propio; a++) for (let b = -6; b <= 6; b++) {
+        const j = (p + a * W0 + b) * 4;
+        if (baseImg[j+3] > 100 && Math.abs(px[i] - baseImg[j]) + Math.abs(px[i+1] - baseImg[j+1]) + Math.abs(px[i+2] - baseImg[j+2]) < 70) { parecido = true; break; }
+      }
+      if (!parecido) nuevo[p] = 1;
+    }
+    const clarito = (p) => { const i = p * 4, min = Math.min(px[i], px[i+1], px[i+2]); return min > 180 && Math.max(px[i], px[i+1], px[i+2]) - min < 24; };
+    // las líneas del cuerpo que la IA corre un poco son finas: solo cuenta lo que tiene cuerpo (7 píxeles o más)
+    const buscarZonas = (sirve) => {
+      const visto = new Uint8Array(W0 * H0), zonas = [];
+      const lleno = (p) => {
+        for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const q = p + a * W0 + b; if (!nuevo[q] || !sirve(q)) return false; }
+        return true;
+      };
+      for (let p = 240 * W0; p < 900 * W0; p++) {
+        if (visto[p] || !nuevo[p] || !lleno(p)) continue;
+        const zona = [p]; visto[p] = 1;
+        for (let k = 0; k < zona.length; k++) for (const q of [zona[k]-1, zona[k]+1, zona[k]-W0, zona[k]+W0, zona[k]-W0-1, zona[k]-W0+1, zona[k]+W0-1, zona[k]+W0+1])
+          if (!visto[q] && nuevo[q] && lleno(q)) { visto[q] = 1; zona.push(q); }
+        zonas.push(zona);
+      }
+      return zonas;
+    };
+    // primero se busca sin los blancos (la ropa interior corrida y la sombra gris que agrega la IA);
+    // si así no queda casi nada, es que el accesorio es claro y los blancos cuentan
+    let zonas = buscarZonas((p) => !clarito(p));
+    const sinSombra = zonas.reduce((n, z) => n + z.length, 0) > 1200;
+    if (!sinSombra) zonas = buscarZonas(() => true);
+    const mayor = Math.max(0, ...zonas.map((z) => z.length));
+    const nucleo = new Uint8Array(W0 * H0);
+    for (const zona of zonas) if (zona.length >= Math.max(150, mayor * .12)) for (const p of zona) nucleo[p] = 1;
+    const cerca = dilatar(nucleo, 5), capa = [];
+    for (let p = 240 * W0; p < 900 * W0; p++)
+      if (cerca[p] && px[p*4+3] > 40 && !piel[p] && !esPiel(px, p * 4) && !(sinSombra && clarito(p))) capa.push(p);
+    return capa;
+  }
+  // arma la capa de una prenda subida a partir del dibujo; devuelve null si la IA no dibujó nada nuevo
+  async function crear(tipo, lienzo) {
+    await cargando;
+    const px0 = new Uint8ClampedArray(pixeles(lienzo));
+    // (a la ropa no se le saca el "halo" blanco como a los dibujos de la app: se comería las rayas o prendas blancas)
+    if (tipo === 'bag') {
+      const px = alinearFino(px0);
+      const capa = capaBolso(px, aplanarPiel(px));
+      return capa.length > 300 ? { tipo, px, capa } : null;
+    }
+    const { capa, nuevos } = capaPropia(px0, aplanarPiel(px0), tipo);
+    // un top o un pantalón blancos casi no se distinguen de la ropa interior: alcanza con que la capa tenga cuerpo
+    if (nuevos < (tipo === 'shoes' ? 60 : 150) && capa.length < 3000) return null;
+    if (tipo === 'shoes') return { tipo, px: px0, shoes: capa };
+    if (tipo === 'bottom') return { tipo, px: px0, bottom: capa, enCuerpo: () => true };
+    return { tipo, px: px0, top: capa, vestido: tipo === 'dress' };
+  }
+  // las prendas subidas que tiene puestas ahora (de la más nueva a la más vieja)
+  function puestas() {
+    const l = look();
+    return Object.keys(lista).map((cat) => l[cat] ? lista[cat][l[cat] - 1] : null)
+      .filter((item) => item && item.id).map((item) => item.id).sort((a, b) => b - a);
+  }
+  const buscar = (id) => { for (const cat of Object.keys(lista)) { const i = lista[cat].findIndex((x) => x.id === id); if (i >= 0) return [cat, i]; } return null; };
+  function agregar(id, item) { item.id = id; lista[FLECHA[item.tipo]].push(item); }
+  function ponerse(id) {
+    const donde = buscar(id); if (!donde) return;
+    const [cat, i] = donde, l = look();
+    l[cat] = i + 1;
+    if (lista[cat][i].vestido) l.bottom = 0;
+    pintar(); saltar();
+  }
+  function sacar(id) {
+    const donde = buscar(id); if (!donde) return;
+    const [cat, i] = donde;
+    lista[cat].splice(i, 1);
+    for (const l of Object.values(estado.looks)) { if (l[cat] === i + 1) l[cat] = 0; else if (l[cat] > i + 1) l[cat]--; }
+    pintar();
+  }
+  // la figura "salta" un poquito cada vez que cambia la ropa
+  function saltar() { const f = $('#figura'); f.classList.remove('cambio'); void f.offsetWidth; f.classList.add('cambio'); }
+
   function componer() {
     const cv = el('canvas'); cv.width = W0; cv.height = H0;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
     if (!baseImg) return cv;
-    const propia = estado.miRopa[estado.fiesta];   // look hecho con la ropa de la persona
-    if (propia) { ctx.drawImage(propia, 0, 0); return cv; }
     const l = look();
     const T = l.top ? lista.top[l.top - 1] : null, B = l.bottom ? lista.bottom[l.bottom - 1] : null, S = l.shoes ? lista.shoes[l.shoes - 1] : null;
     const out = new ImageData(new Uint8ClampedArray(baseImg), W0, H0), d = out.data;
@@ -444,6 +588,7 @@
     if (B) for (let p = 0; p < W0 * H0; p++) if (interior.bottom[p]) {
       if (B.enCuerpo(p % W0, (p / W0) | 0)) copiar(B.px, p); else d[p*4+3] = 0;
     }
+    if (T && T.vestido && !B) for (let p = 0; p < W0 * H0; p++) if (interior.bottom[p]) copiar(T.px, p);
     // la panza queda de un solo tono: se emparejan los brillos que dejaba la ropa interior
     for (let y = 440; y < 640; y++) for (let x = 425; x < 600; x++) {
       const p = y * W0 + x, i = p * 4;
@@ -455,8 +600,17 @@
     if (B) for (const p of B.bottom) copiar(B.px, p);
     if (T) for (const p of T.top) copiar(T.px, p);
     if (l.bag) for (const p of lista.bag[l.bag - 1].capa) copiar(lista.bag[l.bag - 1].px, p);
-    // borra las motas blancas que quedan pegadas al fondo
-    const claro = (p) => d[p*4+3] > 20 && d[p*4] > 236 && d[p*4+1] > 236 && d[p*4+2] > 236;
+    // borra las motas blancas que quedan pegadas al fondo.
+    // Con una prenda subida puesta, se protegen la prenda y la ropa interior: si no, una prenda blanca desaparecería
+    const A = l.bag ? lista.bag[l.bag - 1] : null;
+    const propias = [T && T.id && T.top, B && B.id && B.bottom, A && A.id && A.capa].filter(Boolean);
+    let protegido = null;
+    if (propias.length) {
+      protegido = new Uint8Array(W0 * H0);
+      for (const capa of propias) for (const p of capa) protegido[p] = 1;
+      for (let p = 0; p < W0 * H0; p++) if (interior.top[p] || interior.bottom[p]) protegido[p] = 1;
+    }
+    const claro = (p) => !(protegido && protegido[p]) && d[p*4+3] > 20 && d[p*4] > 236 && d[p*4+1] > 236 && d[p*4+2] > 236;
     const pila = [];
     for (let p = 400 * W0; p < 950 * W0; p++) if (claro(p) && (!d[(p-1)*4+3] || !d[(p+1)*4+3] || !d[(p-W0)*4+3] || !d[(p+W0)*4+3])) pila.push(p);
     while (pila.length) { const p = pila.pop(); if (!claro(p)) continue; d[p*4+3] = 0; pila.push(p-1, p+1, p-W0, p+W0); }
@@ -469,7 +623,7 @@
   function pintarFigura(cont) { cont.innerHTML = ''; cont.appendChild(componer()); }
   function pintar() {
     pintarFigura($('#figura')); pintarFigura($('#figura-final'));
-    $('#otra-vez').hidden = !estado.miRopa[estado.fiesta];   // solo si el look salió de "Usar mi ropa"
+    $('#otra-vez').hidden = !puestas().length;   // solo si tiene puesta alguna prenda subida
   }
 
   let t;
@@ -481,10 +635,9 @@
     if (!baseImg || !lista[cat.id].length) { avisar('Cargando la ropa…'); await cargando; $('#aviso').classList.remove('visible'); }
     const n = lista[cat.id].length;
     if (!n) { avisar(`Todavía faltan los dibujos de ${cat.plural}.`); return; }
-    delete estado.miRopa[estado.fiesta];   // las flechas vuelven al juego
-    const l = look(); l[cat.id] = (l[cat.id] + paso + n + 1) % (n + 1); pintar();
-    // la figura "salta" un poquito cada vez que cambia la ropa
-    const f = $('#figura'); f.classList.remove('cambio'); void f.offsetWidth; f.classList.add('cambio');
+    const l = look(); l[cat.id] = (l[cat.id] + paso + n + 1) % (n + 1);
+    if (cat.id === 'top' && l.top && lista.top[l.top - 1].vestido) l.bottom = 0;   // un vestido no lleva pantalón abajo
+    pintar(); saltar();
   }
 
   // lo que usa miropa.js
@@ -493,8 +646,7 @@
     listo: cargando,
     base: () => baseImg,
     avisar,
-    fiesta: () => estado.fiesta,
-    mostrarMiRopa(fiesta, lienzo) { estado.miRopa[fiesta] = lienzo; pintar(); }
+    crear, agregar, ponerse, sacar, puestas
   };
 
   /* ---------- pantallas ---------- */
@@ -672,7 +824,7 @@
   }));
   // "Hacer otro look": vuelve a vestirla desde cero en la misma fiesta
   $('#otro-look').addEventListener('click', () => {
-    delete estado.looks[estado.fiesta]; delete estado.miRopa[estado.fiesta]; estado.puntaje = null;
+    delete estado.looks[estado.fiesta]; estado.puntaje = null;
     pintar(); mostrar('vestidor');
   });
   $('#nav-atras').addEventListener('click', () => mostrar(NAV[pantalla].atras));

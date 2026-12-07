@@ -358,3 +358,16 @@ button:focus-visible{outline:3px solid #385999;outline-offset:2px;border-radius:
 .corto .mi-ropa .hueco{height:86px}
 .corto .mi-ropa p.chico{font-size:12px;line-height:16px}
 .corto .mi-ropa .vestir{margin-top:8px;padding:10px 26px;font-size:18px}
+
+/* una prenda por vez */
+.mi-ropa .pregunta{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.mi-ropa .pregunta[hidden],.mi-ropa .pregunta:not([hidden]) + .vestir{display:none}
+.mi-ropa .pregunta button{padding:8px 14px;font-size:15px;background:#fff;border:1px solid #000;border-radius:20px}
+.mi-ropa .mis-prendas{margin-top:10px;text-align:left}
+.mi-ropa .mis-prendas[hidden]{display:none}
+.mi-ropa .mis-prendas b{font-size:14px}
+.mi-ropa .mis-prendas > div{display:flex;gap:10px;overflow-x:auto;padding:8px 6px 2px 2px}
+.mi-ropa .prenda{position:relative;flex:0 0 auto}
+.mi-ropa .prenda .ver{display:block;width:64px;font-size:12px;text-align:center}
+.mi-ropa .prenda img{display:block;width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid #444;border-radius:10px}
+.mi-ropa .prenda .borrar{position:absolute;right:-6px;top:-6px;width:22px;height:22px;line-height:18px;font-size:16px;background:#f7f4ea;border:1px solid #444;border-radius:50%}
